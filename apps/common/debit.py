@@ -5,9 +5,11 @@ session : contact, réservation d'un événement, et « mot de passe oublié ».
 champ piège arrête un robot naïf ; il n'arrête pas quelqu'un qui renvoie le
 formulaire en boucle.
 
-Le compteur vit dans le cache `debit`, et non dans le cache par défaut : celui-ci
-est un cache de confort que chaque worker Gunicorn peut dupliquer sans dommage,
-alors qu'un compteur dupliqué multiplie la limite par le nombre de workers.
+Le compteur vit dans une table à lui (`CompteurDebit`), et non dans un cache. Il
+a vécu dans `DatabaseCache`, où il ne tenait pas : `incr` y réécrit l'entrée avec
+la durée PAR DÉFAUT du cache — la fenêtre d'une heure en durait cinq minutes — et
+lit puis écrit sans verrou, si bien que douze envois simultanés passaient une
+limite de cinq.
 
 Ce module ne porte QUE la question « trop de fois, depuis la même origine ».
 Les deux autres bornes que l'audit demande vivent là où elles ont du sens :
@@ -18,9 +20,13 @@ et la longueur d'un message est une borne de formulaire.
 from __future__ import annotations
 
 import hashlib
+from datetime import timedelta
 
 from django.conf import settings
-from django.core.cache import caches
+from django.db import transaction
+from django.utils import timezone
+
+from .models import CompteurDebit
 
 
 def origine(requete) -> str:
@@ -51,35 +57,56 @@ def origine(requete) -> str:
     return requete.META.get("REMOTE_ADDR", "") or "origine-inconnue"
 
 
+def _empreinte(cle: str) -> str:
+    return hashlib.sha256(cle.encode("utf-8")).hexdigest()
+
+
 def tentative_de_trop(cle: str, *, limite: int, fenetre: int) -> bool:
     """Compte une tentative et dit si elle DÉPASSE la limite.
 
-    La clé est hachée avant d'entrer dans le cache : elle porte souvent une
-    adresse électronique, et le cache est une table de la base. Stocker en
-    clair une adresse qu'on n'a pas demandé à conserver serait la conserver
-    quand même, sous un autre nom.
+    La clé est hachée avant d'entrer en base : elle porte souvent une adresse
+    électronique. Stocker en clair une adresse qu'on n'a pas demandé à conserver
+    serait la conserver quand même, sous un autre nom.
 
-    La fenêtre est FIXE et non glissante : le compteur expire `fenetre`
-    secondes après la PREMIÈRE tentative, pas après la dernière. Une fenêtre
-    glissante demanderait de garder chaque horodatage ; à cette échelle, elle
-    achèterait de la précision contre de la complexité, et ce qu'on veut
-    arrêter, c'est la rafale.
+    La fenêtre est FIXE et non glissante : sa fin est écrite à la PREMIÈRE
+    tentative et aucune des suivantes ne la déplace. Une fenêtre glissante
+    demanderait de garder chaque horodatage ; à cette échelle, elle achèterait de
+    la précision contre de la complexité, et ce qu'on veut arrêter, c'est la
+    rafale.
 
-    La course entre `add` et `incr` laisse au pire passer une tentative de plus
-    lorsque deux requêtes arrivent exactement ensemble. On l'assume : le but
-    est de tarir une rafale, pas de compter juste.
+    Le compteur est relu SOUS VERROU : des envois simultanés se comptent l'un
+    l'autre au lieu de lire tous le même total.
     """
-    empreinte = "debit:" + hashlib.sha256(cle.encode("utf-8")).hexdigest()[:32]
-    magasin = caches["debit"]
-    magasin.add(empreinte, 0, fenetre)
-    try:
-        compte = magasin.incr(empreinte)
-    except ValueError:
-        # L'entrée a expiré entre les deux appels : la fenêtre vient de se
-        # rouvrir, et cette tentative est la première de la suivante.
-        magasin.set(empreinte, 1, fenetre)
-        compte = 1
-    return compte > limite
+    maintenant = timezone.now()
+    fin = maintenant + timedelta(seconds=fenetre)
+    with transaction.atomic():
+        compteur, _ = CompteurDebit.objects.select_for_update().get_or_create(
+            empreinte=_empreinte(cle), defaults={"expire_le": fin}
+        )
+        if compteur.expire_le <= maintenant:
+            compteur.nombre = 0
+            compteur.expire_le = fin
+        compteur.nombre += 1
+        compteur.save(update_fields=["nombre", "expire_le"])
+    _purger(maintenant)
+    return compteur.nombre > limite
+
+
+def _purger(maintenant) -> None:
+    """Efface les compteurs périmés depuis plus d'un jour.
+
+    La marge d'un jour évite d'effacer une ligne au moment où une tentative la
+    rouvre, et `skip_locked` évite que deux purges simultanées s'attendent. Un
+    compteur encore ouvert n'est jamais effacé : inonder la table de clés neuves
+    ne remet donc aucune limite à zéro."""
+    with transaction.atomic():
+        perimes = list(
+            CompteurDebit.objects.select_for_update(skip_locked=True)
+            .filter(expire_le__lt=maintenant - timedelta(days=1))
+            .values_list("pk", flat=True)[:500]
+        )
+        if perimes:
+            CompteurDebit.objects.filter(pk__in=perimes).delete()
 
 
 def oublier(cle: str) -> None:
@@ -88,4 +115,4 @@ def oublier(cle: str) -> None:
     Écrite pour les tests. Il n'existe pas d'écran de déblocage : le jour où
     quelqu'un se retrouvera enfermé par une limite, c'est ici qu'on viendra.
     """
-    caches["debit"].delete("debit:" + hashlib.sha256(cle.encode("utf-8")).hexdigest()[:32])
+    CompteurDebit.objects.filter(empreinte=_empreinte(cle)).delete()
