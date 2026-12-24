@@ -1368,6 +1368,15 @@ def _mesurer(css, racine, selecteurs, lettre, mode, fautifs):
     )
 
 
+def test_le_choix_des_couleurs_reste_dans_le_pied(client, db):
+    """Flottant en bas à gauche, il recouvrait la case de consentement de la
+    page Contact (WCAG 2.4.11)."""
+    corps = client.get("/contact/").content.decode()
+    pied = corps.split('<footer class="site-pied">')[1].split("</footer>")[0]
+    assert 'class="theme-switch"' in pied
+    assert corps.count('class="theme-switch"') == 1
+
+
 def test_chaque_image_de_media_a_une_hauteur_en_css():
     """`_image.html` pose les dimensions réelles du fichier en attributs. Une
     classe qui ne fixe pas `height` laisse donc l'attribut gagner, même contre

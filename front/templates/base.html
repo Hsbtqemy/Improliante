@@ -127,34 +127,34 @@
           <a href="{% url 'vitrine:confidentialite' %}">Politique de confidentialité</a>
           · <a href="{% url 'vitrine:contact' %}">Contact</a>
         </p>
+        {# Dans le pied, jamais flottant : il cachait la case de consentement de Contact. Offert au visiteur, retenu dans un cookie par le script ci-dessous. #}
+        {% firstof request.GET.theme request.COOKIES.theme '1' as theme_actif %}
+        <details class="theme-switch">
+          <summary>Couleurs du site</summary>
+          <div class="theme-switch__choix" role="group" aria-label="Choisir les couleurs du site">
+            <a href="?theme=1" title="bordeaux chaud" aria-label="Couleurs 1 : bordeaux chaud"{% if theme_actif == '1' %} aria-current="true"{% endif %}>1</a>
+            <a href="?theme=2" title="sombre chaud" aria-label="Couleurs 2 : sombre chaud"{% if theme_actif == '2' %} aria-current="true"{% endif %}>2</a>
+            <a href="?theme=3" title="clair" aria-label="Couleurs 3 : clair"{% if theme_actif == '3' %} aria-current="true"{% endif %}>3</a>
+            <a href="?theme=4" title="prune/rose" aria-label="Couleurs 4 : prune/rose"{% if theme_actif == '4' %} aria-current="true"{% endif %}>4</a>
+            <a href="?theme=5" title="nuit bleue" aria-label="Couleurs 5 : nuit bleue"{% if theme_actif == '5' %} aria-current="true"{% endif %}>5</a>
+            <a href="?theme=6" title="charbon/corail" aria-label="Couleurs 6 : charbon/corail"{% if theme_actif == '6' %} aria-current="true"{% endif %}>6</a>
+            <a href="?theme=7" title="forêt/terracotta" aria-label="Couleurs 7 : forêt/terracotta"{% if theme_actif == '7' %} aria-current="true"{% endif %}>7</a>
+            <a href="?theme=8" title="bleu canard/cuivre" aria-label="Couleurs 8 : bleu canard/cuivre"{% if theme_actif == '8' %} aria-current="true"{% endif %}>8</a>
+            <a href="?theme=9" title="indigo/or" aria-label="Couleurs 9 : indigo/or"{% if theme_actif == '9' %} aria-current="true"{% endif %}>9</a>
+            <a href="?theme=10" title="olive/ambre" aria-label="Couleurs 10 : olive/ambre"{% if theme_actif == '10' %} aria-current="true"{% endif %}>10</a>
+            <a href="?theme=11" title="rouille/sable" aria-label="Couleurs 11 : rouille/sable"{% if theme_actif == '11' %} aria-current="true"{% endif %}>11</a>
+            <a href="?theme=12" title="encre neutre/rouge sec" aria-label="Couleurs 12 : encre neutre/rouge sec"{% if theme_actif == '12' %} aria-current="true"{% endif %}>12</a>
+            <a href="?theme=13" title="magenta électrique/cyan" aria-label="Couleurs 13 : magenta électrique/cyan"{% if theme_actif == '13' %} aria-current="true"{% endif %}>13</a>
+            <a href="?theme=14" title="violet électrique/lime" aria-label="Couleurs 14 : violet électrique/lime"{% if theme_actif == '14' %} aria-current="true"{% endif %}>14</a>
+            <a href="?theme=15" title="bleu électrique/jaune" aria-label="Couleurs 15 : bleu électrique/jaune"{% if theme_actif == '15' %} aria-current="true"{% endif %}>15</a>
+            <a href="?theme=16" title="rouge vif/turquoise" aria-label="Couleurs 16 : rouge vif/turquoise"{% if theme_actif == '16' %} aria-current="true"{% endif %}>16</a>
+            <a href="?theme=17" title="vert néon/jaune acide" aria-label="Couleurs 17 : vert néon/jaune acide"{% if theme_actif == '17' %} aria-current="true"{% endif %}>17</a>
+            <a href="?theme=18" title="orange sanguine/ciel" aria-label="Couleurs 18 : orange sanguine/ciel"{% if theme_actif == '18' %} aria-current="true"{% endif %}>18</a>
+          </div>
+        </details>
       </div>
     </footer>
 
-    {# Choix des couleurs : offert au visiteur, retenu dans un cookie par le script ci-dessous. #}
-    {% firstof request.GET.theme request.COOKIES.theme '1' as theme_actif %}
-    <details class="theme-switch">
-      <summary>Couleurs du site</summary>
-      <div class="theme-switch__choix" role="group" aria-label="Choisir les couleurs du site">
-        <a href="?theme=1" title="bordeaux chaud" aria-label="Couleurs 1 : bordeaux chaud"{% if theme_actif == '1' %} aria-current="true"{% endif %}>1</a>
-        <a href="?theme=2" title="sombre chaud" aria-label="Couleurs 2 : sombre chaud"{% if theme_actif == '2' %} aria-current="true"{% endif %}>2</a>
-        <a href="?theme=3" title="clair" aria-label="Couleurs 3 : clair"{% if theme_actif == '3' %} aria-current="true"{% endif %}>3</a>
-        <a href="?theme=4" title="prune/rose" aria-label="Couleurs 4 : prune/rose"{% if theme_actif == '4' %} aria-current="true"{% endif %}>4</a>
-        <a href="?theme=5" title="nuit bleue" aria-label="Couleurs 5 : nuit bleue"{% if theme_actif == '5' %} aria-current="true"{% endif %}>5</a>
-        <a href="?theme=6" title="charbon/corail" aria-label="Couleurs 6 : charbon/corail"{% if theme_actif == '6' %} aria-current="true"{% endif %}>6</a>
-        <a href="?theme=7" title="forêt/terracotta" aria-label="Couleurs 7 : forêt/terracotta"{% if theme_actif == '7' %} aria-current="true"{% endif %}>7</a>
-        <a href="?theme=8" title="bleu canard/cuivre" aria-label="Couleurs 8 : bleu canard/cuivre"{% if theme_actif == '8' %} aria-current="true"{% endif %}>8</a>
-        <a href="?theme=9" title="indigo/or" aria-label="Couleurs 9 : indigo/or"{% if theme_actif == '9' %} aria-current="true"{% endif %}>9</a>
-        <a href="?theme=10" title="olive/ambre" aria-label="Couleurs 10 : olive/ambre"{% if theme_actif == '10' %} aria-current="true"{% endif %}>10</a>
-        <a href="?theme=11" title="rouille/sable" aria-label="Couleurs 11 : rouille/sable"{% if theme_actif == '11' %} aria-current="true"{% endif %}>11</a>
-        <a href="?theme=12" title="encre neutre/rouge sec" aria-label="Couleurs 12 : encre neutre/rouge sec"{% if theme_actif == '12' %} aria-current="true"{% endif %}>12</a>
-        <a href="?theme=13" title="magenta électrique/cyan" aria-label="Couleurs 13 : magenta électrique/cyan"{% if theme_actif == '13' %} aria-current="true"{% endif %}>13</a>
-        <a href="?theme=14" title="violet électrique/lime" aria-label="Couleurs 14 : violet électrique/lime"{% if theme_actif == '14' %} aria-current="true"{% endif %}>14</a>
-        <a href="?theme=15" title="bleu électrique/jaune" aria-label="Couleurs 15 : bleu électrique/jaune"{% if theme_actif == '15' %} aria-current="true"{% endif %}>15</a>
-        <a href="?theme=16" title="rouge vif/turquoise" aria-label="Couleurs 16 : rouge vif/turquoise"{% if theme_actif == '16' %} aria-current="true"{% endif %}>16</a>
-        <a href="?theme=17" title="vert néon/jaune acide" aria-label="Couleurs 17 : vert néon/jaune acide"{% if theme_actif == '17' %} aria-current="true"{% endif %}>17</a>
-        <a href="?theme=18" title="orange sanguine/ciel" aria-label="Couleurs 18 : orange sanguine/ciel"{% if theme_actif == '18' %} aria-current="true"{% endif %}>18</a>
-      </div>
-    </details>
     <script>
       (function () {
         var m = location.search.match(/[?&]theme=(\d{1,2})(?:&|$)/);

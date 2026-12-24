@@ -3741,22 +3741,20 @@ body::before {
   mix-blend-mode: multiply;
 }
 
-/* Choix des couleurs — bas-gauche, replié. Les dix-huit palettes sont offertes
+/* Choix des couleurs — dans le pied de page, replié. Les dix-huit palettes sont offertes
    au visiteur : c'est un réglage de confort (décision du 12 septembre 2026). */
 .theme-switch {
-  position: fixed;
-  left: 1rem;
-  bottom: 1rem;
-  z-index: 200;
-  max-width: min(19rem, calc(100vw - 6rem));
+  width: fit-content;
+  max-width: min(19rem, 100%);
+  margin-top: 1rem;
   background: #18131c;
   color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: var(--rayon);
   font-size: 0.875rem;
-  box-shadow: var(--ombre-forte);
 }
 .theme-switch summary {
-  padding: 0.65rem 0.9rem;
+  padding: 0.75rem 0.9rem; /* zone tactile ~44px */
   cursor: pointer;
   font-weight: 700;
 }
