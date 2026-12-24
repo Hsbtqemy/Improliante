@@ -19,6 +19,7 @@ GUNICORN_SERVICE="asso"                 # nom du service systemd Gunicorn
 LOG_FILE="/srv/asso/logs/deploy.log"    # journal des déploiements
 PYTHON="$VENV_DIR/bin/python"
 PIP="$VENV_DIR/bin/pip"
+ENV_FILE="/srv/asso/app.env"               # variables de l'application (secrets)
 
 # --- Dossiers de travail ----------------------------------------------
 # À créer AVANT le premier `tee` : sinon la toute première ligne de journal
@@ -48,8 +49,45 @@ log() {
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG_FILE"
 }
 
+# --- Variables de l'application ---------------------------------------
+# Le webhook lance ce script avec SON environnement (`webhook.env`), qui ne
+# porte ni DJANGO_SECRET_KEY ni les DB_*. Sans elles, `manage.py check` échoue
+# plus bas : code déjà mis à jour, ni migration ni redémarrage.
+#
+# On LIT le fichier au lieu de le `source`r : c'est un EnvironmentFile systemd,
+# pas du shell. Une clé Django contient couramment `$`, `(` ou `&`, que bash
+# interpréterait. Aucune valeur n'est jamais journalisée.
+charger_env() {
+    local ligne cle valeur numero=0
+    if [ ! -r "$1" ]; then
+        log "ERREUR : $1 est absent ou illisible pour $(id -un)."
+        exit 1
+    fi
+    while IFS= read -r ligne || [ -n "$ligne" ]; do
+        numero=$((numero + 1))
+        ligne="${ligne%$'\r'}"
+        ligne="${ligne#"${ligne%%[![:space:]]*}"}"
+        ligne="${ligne%"${ligne##*[![:space:]]}"}"
+        case "$ligne" in "" | "#"* | ";"*) continue ;; esac
+        cle="${ligne%%=*}"
+        valeur="${ligne#*=}"
+        # L'antislash a un sens pour systemd que ce lecteur ne reproduit pas :
+        # mieux vaut s'arrêter que migrer avec un mot de passe faux.
+        if [[ "$ligne" != *=* || ! "$cle" =~ ^[A-Za-z_][A-Za-z0-9_]*$ || "$valeur" == *\\* ]]; then
+            log "ERREUR : $1, ligne $numero illisible (attendu : CLE=valeur, sans antislash)."
+            exit 1
+        fi
+        case "$valeur" in
+            \"*\" | \'*\') [ "${#valeur}" -ge 2 ] && valeur="${valeur:1:${#valeur}-2}" ;;
+        esac
+        export "$cle=$valeur"
+    done <"$1"
+}
+
 log "──────────────────────────────────────────────"
 log "Début du déploiement (branche : $BRANCH)"
+
+charger_env "$ENV_FILE"
 
 cd "$APP_DIR"
 
