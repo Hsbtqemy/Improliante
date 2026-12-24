@@ -719,7 +719,12 @@ def _peut_acceder_document(user, document) -> bool:
     - Dossier COMMUN : tout membre (troupe collaborative).
     - Dossier ASSOCIATION / non classé : logique historique par confidentialité
       (PUBLIC → tout connecté ; MEMBRES → membres ; PRIVÉ → bureau ou déposant).
+
+    Une ancienne version suit les droits de la version COURANTE : passer un
+    document en « Privé » laissait sinon l'ancienne lisible à qui en gardait
+    l'adresse.
     """
+    document = documents_services.version_courante(document)
     dossier = document.dossier
     if dossier is not None:
         if dossier.espace == Dossier.Espace.PERSO:
@@ -1181,7 +1186,7 @@ def supprimer_document_membre(request, pk):
         Document, pk=pk, dossier__espace=PERSO, dossier__proprietaire=membre
     )
     dossier_id = document.dossier_id
-    documents_services.supprimer_document_membre(document)
+    documents_services.supprimer_document(document)
     messages.success(request, "Fichier supprimé.")
     return redirect("espace_membre:dossier_membre", pk=dossier_id)
 
@@ -1300,7 +1305,7 @@ def supprimer_document_commun(request, pk):
         raise Http404
     document = get_object_or_404(Document, pk=pk, dossier__espace=COMMUN)
     dossier_id = document.dossier_id
-    documents_services.supprimer_document_membre(document)
+    documents_services.supprimer_document(document)
     messages.success(request, "Fichier supprimé.")
     return redirect("espace_membre:dossier_commun", pk=dossier_id)
 
@@ -1434,7 +1439,7 @@ def supprimer_document_association(request, pk):
         Document, Q(dossier__espace=ASSOCIATION) | Q(dossier__isnull=True), pk=pk
     )
     dossier_id = document.dossier_id
-    documents_services.supprimer_document_membre(document)
+    documents_services.supprimer_document(document)
     messages.success(request, "Fichier supprimé.")
     if dossier_id:
         return redirect("espace_membre:dossier_association", pk=dossier_id)

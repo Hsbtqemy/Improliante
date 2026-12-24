@@ -145,10 +145,25 @@ def supprimer_dossier_membre(dossier) -> None:
     dossier.delete()
 
 
-def supprimer_document_membre(document) -> None:
-    """Supprime un fichier de membre : efface aussi le fichier physique."""
-    document.fichier.delete(save=False)
-    document.delete()
+def supprimer_document(document: Document) -> int:
+    """Supprime un document et ses versions précédentes, fichiers compris.
+
+    Les anciennes versions n'ont pas d'écran à elles : supprimer la seule version
+    courante les laissait en base, invisibles, dans un dossier qui paraissait vide
+    et refusait de s'effacer. On ne remonte que vers l'ARRIÈRE : une version
+    ultérieure, elle, a son propre écran et ses propres droits.
+
+    Retourne le nombre de versions supprimées."""
+    chaine = {document.pk: document}
+    precedente = document.remplace
+    while precedente is not None and precedente.pk not in chaine:  # cycle bricolé dans l'admin
+        chaine[precedente.pk] = precedente
+        precedente = precedente.remplace
+    with transaction.atomic():
+        Document.objects.filter(pk__in=chaine).delete()
+    for version in chaine.values():
+        version.fichier.delete(save=False)
+    return len(chaine)
 
 
 def version_courante(document: Document) -> Document:

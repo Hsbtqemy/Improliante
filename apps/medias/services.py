@@ -10,6 +10,10 @@ Le format d'entrée est **conservé** (JPEG reste JPEG, PNG reste PNG) :
 réencoder ailleurs obligerait à renommer le fichier, donc à changer son URL,
 pour un gain marginal — et une image à fond transparent perdrait sa
 transparence en JPEG.
+
+Le fichier publié ne porte **aucune métadonnée** : un téléphone y écrit la
+position GPS de la prise de vue, l'heure et le modèle de l'appareil. Un portrait
+pris chez soi donnait l'adresse de la personne à qui téléchargeait l'image.
 """
 
 from __future__ import annotations
@@ -27,7 +31,20 @@ LARGEUR_VIGNETTE = 600
 QUALITE_JPEG = 82
 # Formats que Pillow réécrit sans surprise. Un GIF (souvent animé) et tout le
 # reste sont laissés INTACTS : réencoder un GIF animé le figerait.
-FORMATS_TRAITES = {"JPEG", "PNG", "WEBP"}
+FORMATS_TRAITES = {"JPEG", "PNG", "WEBP", "AVIF"}
+# Beaucoup de téléphones enregistrent un `.jpg` à plusieurs images (relief, HDR),
+# que Pillow nomme « MPO ». C'est un JPEG : on n'en garde que la photo.
+ALIAS_FORMATS = {"MPO": "JPEG"}
+# Ce que `Image.info` peut contenir sans rien dire de la prise de vue. Liste
+# BLANCHE : une clé inconnue compte comme une métadonnée à retirer.
+INFOS_TECHNIQUES = {
+    *("jfif", "jfif_version", "jfif_unit", "jfif_density", "dpi", "adobe", "adobe_transform"),
+    *("progressive", "progression", "interlace", "gamma", "srgb", "chromaticity", "aspect"),
+    *("icc_profile", "transparency", "background", "loop", "duration", "timestamp"),
+    *("default_image", "disposal", "blend", "bbox"),
+}
+# Segments JPEG ordinaires : en-tête JFIF, profil de couleurs, marqueur Adobe.
+SEGMENTS_JPEG_TECHNIQUES = {"APP0", "APP2", "APP14"}
 
 
 def preparer_media(media: Media) -> bool:
@@ -49,15 +66,24 @@ def preparer_media(media: Media) -> bool:
     if image is None:
         return False
     with image:
-        if image.format not in FORMATS_TRAITES:
+        format_source = ALIAS_FORMATS.get(image.format, image.format)
+        if format_source not in FORMATS_TRAITES:
             return False
-        format_source = image.format
+        a_nettoyer = _porte_des_metadonnees(image)
+        animee = getattr(image, "n_frames", 1) > 1 and image.format != "MPO"
+        if a_nettoyer and animee:
+            # La seule réécriture qui garde le mouvement : toutes les images, telles quelles.
+            _reecrire_en_place(media.image, _encoder_animation(image, format_source))
+            a_nettoyer = False
+            image.seek(0)
         # Redresse selon l'orientation EXIF : sans quoi une photo prise à la
         # verticale se retrouve couchée une fois réencodée.
         image = ImageOps.exif_transpose(image)
 
         if image.width > LARGEUR_MAX:
             image = _reduire(image, LARGEUR_MAX)
+            a_nettoyer = True
+        if a_nettoyer:
             _reecrire_en_place(media.image, _encoder(image, format_source))
         media.largeur, media.hauteur = image.size
 
@@ -70,6 +96,8 @@ def preparer_media(media: Media) -> bool:
 
         if image.width > LARGEUR_VIGNETTE:
             vignette = _reduire(image, LARGEUR_VIGNETTE)
+            if media.vignette:  # reprise du stock : l'ancienne ne resterait que perdue
+                media.vignette.delete(save=False)
             media.vignette.save(
                 _nom_vignette(media.fichier.name),
                 ContentFile(_encoder(vignette, format_source)),
@@ -79,12 +107,25 @@ def preparer_media(media: Media) -> bool:
     return True
 
 
+def _porte_des_metadonnees(image: Image.Image) -> bool:
+    """Vrai si le fichier porte autre chose que l'image : EXIF, XMP, IPTC, textes…
+
+    Un fichier déjà propre n'est pas réécrit : chaque passage en JPEG coûte un
+    peu de qualité, et la commande de reprise repasse sur tout le stock."""
+    if image.format == "MPO" or set(image.info) - INFOS_TECHNIQUES:
+        return True
+    segments = {nom for nom, _ in getattr(image, "applist", [])}
+    return bool(segments - SEGMENTS_JPEG_TECHNIQUES)
+
+
 def _ouvrir(media: Media) -> Image.Image | None:
     """Ouvre l'image du média, ou None si le fichier est absent/illisible."""
     try:
         with media.image.open("rb") as source:
-            image = Image.open(source)
-            image.load()
+            # En mémoire : une image animée relit son fichier à chaque vue, bien
+            # après que celui-ci a été refermé.
+            image = Image.open(io.BytesIO(source.read()))
+        image.load()
         return image
     except Exception:  # noqa: BLE001 — fichier manquant, tronqué, non image…
         return None
@@ -97,15 +138,42 @@ def _reduire(image: Image.Image, largeur: int) -> Image.Image:
 
 
 def _encoder(image: Image.Image, format_source: str) -> bytes:
-    """Encode l'image dans SON format d'origine, en aplatissant si besoin."""
+    """Encode l'image dans SON format d'origine, en aplatissant si besoin.
+
+    Seuls passent les pixels, la transparence et le profil de couleurs : selon le
+    format, Pillow recopierait sinon de lui-même l'EXIF ou le commentaire."""
     tampon = io.BytesIO()
+    image = image.copy()
+    image.info = {
+        cle: valeur for cle, valeur in image.info.items() if cle in ("icc_profile", "transparency")
+    }
+    profil = image.info.get("icc_profile")
     if format_source == "JPEG":
         # Le JPEG ne connaît pas la transparence : une image RGBA/P lèverait.
         if image.mode not in ("RGB", "L"):
+            if image.mode == "CMYK":
+                profil = None  # il décrit des encres : posé sur du RVB, il fausserait tout
             image = image.convert("RGB")
-        image.save(tampon, "JPEG", quality=QUALITE_JPEG, optimize=True, progressive=True)
+        image.save(
+            tampon,
+            "JPEG",
+            quality=QUALITE_JPEG,
+            optimize=True,
+            progressive=True,
+            icc_profile=profil,
+        )
+    elif format_source == "PNG":
+        image.save(tampon, "PNG", optimize=True, icc_profile=profil)
     else:
-        image.save(tampon, format_source, optimize=True)
+        image.save(tampon, format_source, icc_profile=profil or b"")
+    return tampon.getvalue()
+
+
+def _encoder_animation(image: Image.Image, format_source: str) -> bytes:
+    """Réécrit une image animée sans ses métadonnées, toutes ses vues gardées."""
+    tampon = io.BytesIO()
+    options = {"exif": b""} if format_source == "PNG" else {"exif": b"", "xmp": b""}
+    image.save(tampon, format_source, save_all=True, **options)
     return tampon.getvalue()
 
 

@@ -11,7 +11,7 @@ from apps.agenda.models import Evenement
 from apps.coeur.models import BrouillonPageArtiste, LienReseau, Membre, Utilisateur
 from apps.coeur.services import identifiant_youtube
 from apps.common import debit
-from apps.common.fiches import TAILLE_MAX_IMAGE, ImagesFicheFormMixin
+from apps.common.fiches import ImagesFicheFormMixin, valider_image
 from apps.documents.models import Document, Dossier, EnvoiBureau
 from apps.documents.validators import valider_fichier_document
 from apps.gouvernance.models import Presence
@@ -217,15 +217,14 @@ class PageArtisteForm(forms.ModelForm):
         return identifiant
 
     def clean_photo_fichier(self):
-        return self._image_pas_trop_lourde("photo_fichier")
+        return self._image_acceptee("photo_fichier")
 
     def clean_couverture_fichier(self):
-        return self._image_pas_trop_lourde("couverture_fichier")
+        return self._image_acceptee("couverture_fichier")
 
-    def _image_pas_trop_lourde(self, nom: str):
+    def _image_acceptee(self, nom: str):
         fichier = self.cleaned_data.get(nom)
-        if fichier and fichier.size > TAILLE_MAX_IMAGE:
-            raise forms.ValidationError("Image trop volumineuse (5 Mio maximum).")
+        valider_image(fichier)
         return fichier
 
     def clean(self):

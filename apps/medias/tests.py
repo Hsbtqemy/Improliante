@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import io
 
+import pytest
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
-from PIL import Image
+from PIL import Image, ImageCms
 
 from apps.medias.models import Media
 from apps.medias.services import LARGEUR_MAX, LARGEUR_VIGNETTE
@@ -179,3 +181,131 @@ def test_la_commande_reprend_aussi_les_images_de_brouillon(db):
     media.refresh_from_db()
     assert media.largeur == 1200
     assert not media.vignette  # toujours pas : le média n'est pas publié
+
+
+# --- Métadonnées (audit de décembre 2026) ------------------------------------
+
+BALISE_GPS, BALISE_DESCRIPTION, BALISE_ORIENTATION = 0x8825, 0x010E, 0x0112
+SECRET = b"SECRETGPS"
+
+
+def _exif(orientation=None):
+    exif = Image.Exif()
+    exif[BALISE_DESCRIPTION] = SECRET.decode()
+    exif[BALISE_GPS] = {1: "N", 2: (46.0, 35.0, 0.0), 3: "E", 4: (0.0, 20.0, 0.0)}
+    if orientation:
+        exif[BALISE_ORIENTATION] = orientation
+    return exif
+
+
+def _photo(format, taille=(1600, 1200), **options):
+    tampon = io.BytesIO()
+    Image.new("RGB", taille, (200, 30, 60)).save(tampon, format, exif=_exif(), **options)
+    return tampon.getvalue()
+
+
+def _lire(champ):
+    with champ.open("rb") as fichier:
+        return fichier.read()
+
+
+@pytest.mark.parametrize("largeur", [500, 1600, 2600])
+@pytest.mark.parametrize("format", ["JPEG", "PNG", "WEBP", "AVIF"])
+def test_aucune_photo_ne_garde_sa_position_gps(db, format, largeur):
+    """Seules les images de plus de 2 000 px étaient réécrites : une photo de
+    1 600 px publiait l'endroit où elle avait été prise."""
+    octets = _photo(format, (largeur, 400))
+    assert SECRET in octets  # témoin : le fichier de départ en porte bien
+    media = Media.objects.create(
+        fichier=SimpleUploadedFile(f"gps-{largeur}.{format.lower()}", octets), alt="x"
+    )
+    for champ in filter(None, (media.fichier, media.vignette)):
+        publie = _lire(champ)
+        assert SECRET not in publie
+        image = Image.open(io.BytesIO(publie))
+        assert image.format == format
+        assert not image.getexif()
+
+
+def test_le_brouillon_est_nettoye_lui_aussi(db):
+    media = Media.objects.create(
+        fichier_prive=SimpleUploadedFile("gps.jpg", _photo("JPEG")), alt="x"
+    )
+    assert SECRET not in _lire(media.fichier_prive)
+
+
+def test_un_jpeg_de_telephone_a_plusieurs_images_est_nettoye(db):
+    """Relief, HDR : Pillow le nomme « MPO », et il échappait à tout traitement."""
+    tampon = io.BytesIO()
+    Image.new("RGB", (1600, 1200)).save(
+        tampon,
+        "MPO",
+        save_all=True,
+        append_images=[Image.new("RGB", (400, 300))],
+        exif=_exif(),
+    )
+    assert Image.open(io.BytesIO(tampon.getvalue())).format == "MPO"
+    media = Media.objects.create(fichier=SimpleUploadedFile("hdr.jpg", tampon.getvalue()), alt="x")
+    publie = _lire(media.fichier)
+    assert SECRET not in publie
+    assert Image.open(io.BytesIO(publie)).format == "JPEG"
+    assert media.vignette
+
+
+def test_commentaire_et_xmp_sont_retires_mais_pas_le_profil_de_couleurs(db):
+    """Sans son profil, une photo d'iPhone change de couleurs."""
+    profil = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    octets = _photo("JPEG", comment=SECRET, xmp=b"<x>" + SECRET + b"</x>", icc_profile=profil)
+    media = Media.objects.create(fichier=SimpleUploadedFile("xmp.jpg", octets), alt="x")
+    for champ in (media.fichier, media.vignette):
+        publie = _lire(champ)
+        assert SECRET not in publie
+        assert Image.open(io.BytesIO(publie)).info["icc_profile"] == profil
+
+
+def test_une_photo_couchee_reste_droite_une_fois_nettoyee(db):
+    """L'orientation est une métadonnée : elle s'applique avant de disparaître."""
+    tampon = io.BytesIO()
+    Image.new("RGB", (1600, 1200)).save(tampon, "JPEG", exif=_exif(orientation=6))
+    media = Media.objects.create(
+        fichier=SimpleUploadedFile("couchee.jpg", tampon.getvalue()), alt="x"
+    )
+    assert (media.largeur, media.hauteur) == (1200, 1600)
+    assert Image.open(io.BytesIO(_lire(media.fichier))).size == (1200, 1600)
+
+
+@pytest.mark.parametrize("format", ["PNG", "WEBP", "AVIF"])
+def test_une_animation_est_nettoyee_sans_se_figer(db, format):
+    tampon = io.BytesIO()
+    vues = [Image.new("RGB", (300, 200), c) for c in ("red", "green", "blue")]
+    vues[0].save(tampon, format, save_all=True, append_images=vues[1:], exif=_exif())
+    assert SECRET in tampon.getvalue()
+    media = Media.objects.create(
+        fichier=SimpleUploadedFile(f"anim.{format.lower()}", tampon.getvalue()), alt="x"
+    )
+    publie = _lire(media.fichier)
+    assert SECRET not in publie
+    assert Image.open(io.BytesIO(publie)).n_frames == 3
+
+
+def test_une_image_deja_propre_n_est_pas_reecrite(db):
+    """Chaque réécriture d'un JPEG coûte de la qualité ; la reprise du stock
+    repasse partout."""
+    octets = _octets(1600, 1200)
+    media = _media("propre.jpg", largeur=1600, hauteur=1200)
+    assert _lire(media.fichier) == octets
+
+
+def test_la_reprise_nettoie_le_stock_sans_laisser_de_vignette_perdue(db):
+    media = _media("stock.jpg", largeur=1600, hauteur=1200)
+    ancienne = media.vignette.name
+    media.fichier.storage.delete(media.fichier.name)
+    media.fichier.storage.save(media.fichier.name, ContentFile(_photo("JPEG")))
+
+    call_command("preparer_medias", "--tout")
+
+    media.refresh_from_db()
+    assert SECRET not in _lire(media.fichier)
+    assert media.vignette
+    if media.vignette.name != ancienne:
+        assert not media.vignette.storage.exists(ancienne)
