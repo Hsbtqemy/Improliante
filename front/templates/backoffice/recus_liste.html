@@ -8,8 +8,8 @@
     <h1>Reçus fiscaux</h1>
     <p class="page-tete__sous">
       Registre de tous les reçus émis (dons et cotisations), à numérotation
-      continue. Pour un reçu d'adhésion, passez par l'écran
-      <a href="{% url 'backoffice:liste_adhesions' %}">Adhésions</a>.
+      continue. Pour un reçu de cotisation, passez par l'écran
+      <a href="{% url 'backoffice:liste_adhesions' %}">Cotisations</a>.
     </p>
   </header>
 
@@ -21,7 +21,7 @@
     <h2 id="titre-emis">Reçus émis ({{ recus.paginator.count }})</h2>
     {% if recus %}
       <div class="tableau-wrap">
-        <table class="tableau">
+        <table class="tableau tableau--fiches">
           <thead>
             <tr>
               <th scope="col">Numéro</th>
@@ -42,11 +42,11 @@
                     <span class="champ__aide">{{ recu.motif_annulation }}</span>
                   {% endif %}
                 </td>
-                <td>{{ recu.donateur_nom }}</td>
-                <td class="montant">{{ recu.montant|floatformat:2 }} €</td>
-                <td>{{ recu.get_type_versement_display }} · {{ recu.date_versement|date:"j M Y" }}</td>
-                <td>{{ recu.date_emission|date:"j M Y" }}</td>
-                <td>
+                <td data-label="Donateur">{{ recu.donateur_nom }}</td>
+                <td data-label="Montant" class="montant">{{ recu.montant|floatformat:2 }} €</td>
+                <td data-label="Versement">{{ recu.get_type_versement_display }} · {{ recu.date_versement|date:"j M Y" }}</td>
+                <td data-label="Émis le">{{ recu.date_emission|date:"j M Y" }}</td>
+                <td data-label="Actions">
                   <a href="{% url 'backoffice:telecharger_recu' pk=recu.pk %}">Télécharger</a>
                   {% if not recu.est_annule %}
                     · <a href="{% url 'backoffice:annuler_recu' pk=recu.pk %}" aria-label="Annuler le reçu {{ recu.numero }}">Annuler</a>
@@ -62,8 +62,8 @@
       <div class="etat-vide">
         <div class="etat-vide__ico" aria-hidden="true"><svg class="ico" style="width: 2rem; height: 2rem"><use href="#ico-ruban"></use></svg></div>
         <p class="etat-vide__titre">Aucun reçu émis</p>
-        <p>Émettez un reçu de don manuellement, ou depuis une adhésion (écran
-          <a href="{% url 'backoffice:liste_adhesions' %}">Adhésions</a>).</p>
+        <p>Émettez un reçu de don manuellement, ou depuis une cotisation (écran
+          <a href="{% url 'backoffice:liste_adhesions' %}">Cotisations</a>).</p>
         <p class="etat-vide__actions"><a class="lien-bouton lien-bouton--primaire" href="{% url 'backoffice:creer_recu' %}">Émettre un reçu</a></p>
       </div>
     {% endif %}

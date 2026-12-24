@@ -15,7 +15,7 @@
   {% include "backoffice/_parametres_nav.html" %}
 
   <div class="tableau-wrap">
-    <table class="tableau">
+    <table class="tableau tableau--fiches">
       <thead>
         <tr>
           <th scope="col">Utilisateur</th>
@@ -27,7 +27,7 @@
         {% for u in utilisateurs %}
           <tr>
             <td>{{ u.get_full_name|default:u.username }}</td>
-            <td>
+            <td data-label="Accès bureau">
               {% if u.is_superuser or u.is_staff %}
                 <span class="badge">Accès technique</span>
               {% elif u.pk in membres_bureau %}
@@ -36,7 +36,7 @@
                 —
               {% endif %}
             </td>
-            <td>
+            <td data-label="Action">
               {% if u.is_superuser or u.is_staff %}
                 <span class="carte-projet__meta">géré dans l'admin</span>
               {% else %}

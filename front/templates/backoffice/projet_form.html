@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}{% if fiche %}Modifier « {{ fiche.titre }} »{% else %}Nouveau projet{% endif %} — Gestion{% endblock %}
+{% block title %}{% if fiche %}Modifier « {{ fiche.titre }} »{% else %}Nouveau spectacle{% endif %} — Gestion{% endblock %}
 
 {% block contenu %}
-  <p><a href="{% url 'backoffice:liste_projets' %}">← Projets</a></p>
+  <p><a href="{% url 'backoffice:liste_projets' %}">← Spectacles</a></p>
   <header class="page-tete">
     <span class="page-tete__eyebrow">Gestion</span>
-    <h1>{% if fiche %}Modifier le projet{% else %}Nouveau projet{% endif %}</h1>
+    <h1>{% if fiche %}Modifier le spectacle{% else %}Nouveau spectacle{% endif %}</h1>
     {% if fiche %}
       <p class="page-tete__sous">
         Statut : <span class="badge badge--{{ fiche.statut_moderation }}">{{ fiche.get_statut_moderation_display }}</span>
@@ -41,9 +41,9 @@
   {% if fiche %}
     <section class="bloc-secondaire" aria-labelledby="t-suppr">
       <h2 id="t-suppr">Supprimer</h2>
-      <form method="post" action="{% url 'backoffice:supprimer_projet' fiche.pk %}" onsubmit="return confirm('Supprimer définitivement ce projet ?');">
+      <form method="post" action="{% url 'backoffice:supprimer_projet' fiche.pk %}" onsubmit="return confirm('Supprimer définitivement ce spectacle ?');">
         {% csrf_token %}
-        <button type="submit" class="lien-bouton lien-bouton--discret">Supprimer le projet</button>
+        <button type="submit" class="lien-bouton lien-bouton--discret">Supprimer le spectacle</button>
       </form>
     </section>
   {% endif %}

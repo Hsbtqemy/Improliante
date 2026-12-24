@@ -7,7 +7,7 @@ Attendu : `documents`, `url_suppr_doc`, `peut_ecrire`. Optionnels : `avec_confid
 {% endcomment %}
 {% if documents %}
   <div class="tableau-wrap">
-    <table class="tableau">
+    <table class="tableau tableau--fiches">
       <thead>
         <tr>
           <th scope="col">Document</th>
@@ -30,14 +30,14 @@ Attendu : `documents`, `url_suppr_doc`, `peut_ecrire`. Optionnels : `avec_confid
               {% if doc.description %}<span class="ged-doc__desc">{{ doc.description }}</span>{% endif %}
             </td>
             {% if avec_confidentialite %}
-              <td><span class="badge badge--conf-{{ doc.confidentialite }}">{{ doc.get_confidentialite_display }}</span></td>
-              <td>v{{ doc.version }}</td>
+              <td data-label="Accès"><span class="badge badge--conf-{{ doc.confidentialite }}">{{ doc.get_confidentialite_display }}</span></td>
+              <td data-label="Version">v{{ doc.version }}</td>
             {% endif %}
-            <td class="ged-doc__modif">
+            <td data-label="Ajouté le" class="ged-doc__modif">
               {{ doc.date_creation|date:"d/m/Y" }}
               {% if doc.cree_par %}<span class="ged-doc__desc">par {{ doc.cree_par.get_short_name|default:doc.cree_par.get_username }}</span>{% endif %}
             </td>
-            <td>
+            <td data-label="Actions">
               <div class="ged-doc__actions">
                 <a class="lien-bouton" href="{% url 'espace_membre:telecharger_document' pk=doc.pk %}">Télécharger</a>
                 {% if peut_ecrire %}

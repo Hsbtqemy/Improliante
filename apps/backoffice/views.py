@@ -784,7 +784,7 @@ def file_moderation(request):
 def moderer_projet(request, pk):
     """Publie un projet proposé, ou retire un projet du site."""
     projet = get_object_or_404(Spectacle, pk=pk)
-    _appliquer_decision(request, projet, libelle="Le projet")
+    _appliquer_decision(request, projet, libelle="Spectacle")
     return redirect("backoffice:file_moderation")
 
 
@@ -800,7 +800,7 @@ def moderer_evenement(request, pk):
             return redirect("backoffice:file_moderation")
         # Le bureau fixe la visibilité au moment de la validation (cf. modèle).
         evenement.visibilite = visibilite
-    _appliquer_decision(request, evenement, libelle="L'événement")
+    _appliquer_decision(request, evenement, libelle="Date")
     return redirect("backoffice:file_moderation")
 
 
@@ -810,7 +810,7 @@ def marquer_projet_revu(request, pk):
     """Le bureau acquitte une modification post-publication d'un projet."""
     projet = get_object_or_404(Spectacle, pk=pk)
     marquer_revu(projet, par=request.user)
-    messages.success(request, f"Le projet « {projet} » est vu.")
+    messages.success(request, f"Spectacle « {projet} » : vu.")
     return redirect("backoffice:file_moderation")
 
 
@@ -820,7 +820,7 @@ def marquer_evenement_revu(request, pk):
     """Le bureau acquitte une modification post-publication d'un événement."""
     evenement = get_object_or_404(Evenement, pk=pk)
     marquer_revu(evenement, par=request.user)
-    messages.success(request, f"L'événement « {evenement} » est vu.")
+    messages.success(request, f"Date « {evenement} » : vue.")
     return redirect("backoffice:file_moderation")
 
 
@@ -830,10 +830,10 @@ def _appliquer_decision(request, fiche, *, libelle: str) -> None:
     try:
         if action == "valider":
             valider(fiche, par=request.user)
-            messages.success(request, f"{libelle} « {fiche} » a été publié.")
+            messages.success(request, f"{libelle} « {fiche} » : en ligne.")
         elif action == "refuser":
             refuser(fiche, par=request.user, motif=request.POST.get("motif", ""))
-            messages.success(request, f"{libelle} « {fiche} » a été retiré du site.")
+            messages.success(request, f"{libelle} « {fiche} » : hors ligne.")
         else:
             messages.error(request, "Action inconnue.")
     except TransitionModerationInvalide as exc:
@@ -948,7 +948,7 @@ def editer_evenement(request, pk):
 def supprimer_evenement(request, pk):
     evenement = get_object_or_404(Evenement, pk=pk)
     evenement.delete()
-    messages.success(request, "Événement supprimé.")
+    messages.success(request, "Date supprimée.")
     return redirect("backoffice:liste_evenements")
 
 
@@ -1026,7 +1026,7 @@ def editer_projet(request, pk):
 def supprimer_projet(request, pk):
     projet = get_object_or_404(Spectacle, pk=pk)
     projet.delete()
-    messages.success(request, "Projet supprimé.")
+    messages.success(request, "Spectacle supprimé.")
     return redirect("backoffice:liste_projets")
 
 
@@ -1859,9 +1859,9 @@ def _editer_adhesion(request, *, adhesion):
                 with transaction.atomic():
                     objet.save()
             except IntegrityError:
-                form.add_error(None, "Cette personne a déjà une adhésion pour cette saison.")
+                form.add_error(None, "Cette personne a déjà une cotisation pour cette saison.")
             else:
-                messages.success(request, "Adhésion enregistrée.")
+                messages.success(request, "Cotisation enregistrée.")
                 return redirect("backoffice:liste_adhesions")
 
     return render(
@@ -1895,7 +1895,7 @@ def supprimer_adhesion_vue(request, pk):
     except AdhesionAvecRecu as exc:
         messages.error(request, str(exc))
     else:
-        messages.success(request, "Adhésion supprimée.")
+        messages.success(request, "Cotisation supprimée.")
     return redirect("backoffice:liste_adhesions")
 
 

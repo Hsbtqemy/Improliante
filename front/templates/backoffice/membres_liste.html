@@ -21,7 +21,7 @@
   </p>
 
   <div class="tableau-wrap">
-    <table class="tableau">
+    <table class="tableau tableau--fiches">
       <thead>
         <tr>
           {% include "backoffice/_th_tri.html" with cle="nom" libelle="Nom" %}
@@ -36,8 +36,8 @@
         {% for membre in membres %}
           <tr>
             <td><a href="{% url 'backoffice:editer_membre' membre.pk %}">{{ membre.nom_liste }}</a></td>
-            <td>{{ membre.email|default:"—" }}</td>
-            <td>
+            <td data-label="E-mail">{{ membre.email|default:"—" }}</td>
+            <td data-label="Compte">
               {% if not membre.a_un_compte %}
                 <span class="badge badge--sans-compte">Sans compte</span>
               {% elif membre.user.has_usable_password %}
@@ -46,8 +46,8 @@
                 <span class="badge">En attente d'activation</span>
               {% endif %}
             </td>
-            <td>{% if membre.actif %}Oui{% else %}Non{% endif %}</td>
-            <td>
+            <td data-label="Actif">{% if membre.actif %}Oui{% else %}Non{% endif %}</td>
+            <td data-label="Site public">
               {% if membre.visible_sur_site %}
                 <span class="badge badge--publie">Visible</span>
               {% else %}
@@ -60,7 +60,7 @@
                 </button>
               </form>
             </td>
-            <td>
+            <td data-label="À la une">
               {% if membre.mis_en_avant %}
                 <span class="badge badge--publie">À la une</span>
               {% else %}

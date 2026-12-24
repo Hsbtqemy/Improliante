@@ -19,8 +19,8 @@ class Spectacle(Horodatage, Moderation):
 
     class TypePortage(models.TextChoices):
         ASSOCIATION = "association", "Production de l'association"
-        PERSONNEL = "personnel", "Projet personnel d'un membre"
-        COLLECTIF = "collectif", "Projet collectif"
+        PERSONNEL = "personnel", "Spectacle personnel d'un membre"
+        COLLECTIF = "collectif", "Spectacle collectif"
 
     class StatutProjet(models.TextChoices):
         EN_CREATION = "en_creation", "En création"
@@ -43,9 +43,10 @@ class Spectacle(Horodatage, Moderation):
         blank=True,
         related_name="spectacles_portes",
         verbose_name="porteurs",
-        help_text="Surtout pour les projets personnels ou collectifs.",
+        help_text="Surtout pour les spectacles personnels ou collectifs.",
     )
     statut_projet = models.CharField(
+        "avancement",
         max_length=14,
         choices=StatutProjet.choices,
         default=StatutProjet.EN_CREATION,

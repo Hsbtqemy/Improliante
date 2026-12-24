@@ -10,24 +10,24 @@
 
   {% if reunions %}
     <div class="tableau-wrap">
-      <table class="tableau">
+      <table class="tableau tableau--fiches">
         <thead>
           <tr>
             <th scope="col">Titre</th>
             <th scope="col">Type</th>
             <th scope="col">Statut</th>
             <th scope="col">Date</th>
-            <th scope="col"></th>
+            <th scope="col">Action</th>
           </tr>
         </thead>
         <tbody>
           {% for r in reunions %}
             <tr>
               <td>{{ r.titre }}</td>
-              <td>{{ r.get_type_reunion_display }}</td>
-              <td><span class="badge">{{ r.get_statut_display }}</span></td>
-              <td>{% if r.date %}{{ r.date|date:"j M Y H:i" }}{% else %}—{% endif %}</td>
-              <td><a href="{% url 'backoffice:gouvernance_reunion' pk=r.pk %}">Ouvrir</a></td>
+              <td data-label="Type">{{ r.get_type_reunion_display }}</td>
+              <td data-label="Statut"><span class="badge">{{ r.get_statut_display }}</span></td>
+              <td data-label="Date">{% if r.date %}{{ r.date|date:"j M Y H:i" }}{% else %}—{% endif %}</td>
+              <td data-label="Action"><a href="{% url 'backoffice:gouvernance_reunion' pk=r.pk %}">Ouvrir</a></td>
             </tr>
           {% endfor %}
         </tbody>

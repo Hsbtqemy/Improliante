@@ -190,7 +190,7 @@ def test_association_montre_les_projets_en_cours_des_membres(client, db):
 
     corps = client.get("/association/").content.decode()
     assert "MonProjetPerso" in corps
-    assert "carte-membre__tag--personnel" in corps  # étiquette « Projet perso »
+    assert "carte-membre__tag--personnel" in corps  # étiquette « Spectacle perso »
     assert "ProjetArchive" not in corps
     assert "ProjetBrouillon" not in corps
 

@@ -30,8 +30,8 @@
     son numéro et ne se modifie plus. Une erreur découverte ensuite se corrige en l'annulant.
   </p>
 
-  <div class="tableau-wrap">
-    <table class="tableau">
+  <div class="tableau-wrap" tabindex="0" role="region" aria-label="Lignes de la facture">
+    <table class="tableau tableau--fiches">
       <caption class="sr-only">Lignes enregistrées de la facture</caption>
       <thead>
         <tr>
@@ -46,10 +46,10 @@
         {% for ligne in facture.lignes.all %}
           <tr>
             <td>{{ ligne.designation }}</td>
-            <td class="montant">{{ ligne.quantite|floatformat:2 }}</td>
-            <td class="montant">{{ ligne.prix_unitaire_ht|floatformat:2 }} €</td>
-            <td class="montant">{{ ligne.taux_tva|floatformat:2 }} %</td>
-            <td class="montant">{{ ligne.total_ht|floatformat:2 }} €</td>
+            <td data-label="Qté" class="montant">{{ ligne.quantite|floatformat:2 }}</td>
+            <td data-label="PU HT" class="montant">{{ ligne.prix_unitaire_ht|floatformat:2 }} €</td>
+            <td data-label="TVA %" class="montant">{{ ligne.taux_tva|floatformat:2 }} %</td>
+            <td data-label="Total HT" class="montant">{{ ligne.total_ht|floatformat:2 }} €</td>
           </tr>
         {% empty %}
           <tr><td colspan="5">Aucune ligne enregistrée.</td></tr>

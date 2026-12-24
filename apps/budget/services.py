@@ -71,9 +71,9 @@ def supprimer_adhesion(adhesion) -> None:
     numeros = list(courante.recus_fiscaux.values_list("numero", flat=True))
     if numeros:
         raise AdhesionAvecRecu(
-            f"Un reçu fiscal a été émis pour cette adhésion ({', '.join(numeros)}) : "
+            f"Un reçu fiscal a été émis pour cette cotisation ({', '.join(numeros)}) : "
             "elle ne se supprime plus. Un reçu ne change pas de rattachement — "
-            "corrigez l'adhésion plutôt que de l'effacer."
+            "corrigez la cotisation plutôt que de l'effacer."
         )
     courante.delete()
 
@@ -98,8 +98,8 @@ def controler_versement(
     if adhesion is not None and montant > adhesion.montant_verse:
         verse = f"{adhesion.montant_verse:.2f}".replace(".", ",")
         raise VersementInvalide(
-            f"L'adhésion de {adhesion.membre} n'enregistre que {verse} € versés : "
-            "le reçu ne peut pas dépasser ce montant. Corrigez d'abord l'adhésion "
+            f"La cotisation de {adhesion.membre} n'enregistre que {verse} € versés : "
+            "le reçu ne peut pas dépasser ce montant. Corrigez d'abord la cotisation "
             "si le versement est bien arrivé."
         )
 
@@ -140,7 +140,7 @@ def emettre_recu(
         existant = verrouillee.recu_actif
         if existant is not None:
             raise RecuDejaEmis(
-                f"Un reçu fiscal ({existant.numero}) a déjà été émis pour l'adhésion "
+                f"Un reçu fiscal ({existant.numero}) a déjà été émis pour la cotisation "
                 f"de {verrouillee.membre}."
             )
     controler_versement(

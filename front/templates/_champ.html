@@ -10,7 +10,7 @@ jamais s'annoncer, et le message d'erreur sans être rattaché au champ — sans
 qu'aucune erreur ne se produise. Un test de balayage garde l'invariant
 (`test_aucune_reference_aria_ne_pointe_dans_le_vide`).
 {% endcomment %}
-<p class="champ">
+<p class="champ{% if field.widget_type == 'checkbox' %} champ--case{% endif %}">
   <label for="{{ field.id_for_label }}">{{ field.label }}</label>
   {{ field }}
   {% if field.help_text %}<span class="champ__aide" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</span>{% endif %}
