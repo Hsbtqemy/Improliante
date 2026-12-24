@@ -55,13 +55,16 @@
           <tr><td colspan="5">Aucune ligne enregistrée.</td></tr>
         {% endfor %}
       </tbody>
-      <tfoot class="totaux">
-        <tr><th scope="row" colspan="4" class="totaux__label">Total HT</th><td class="montant">{{ facture.total_ht|floatformat:2 }} €</td></tr>
-        <tr><th scope="row" colspan="4" class="totaux__label">TVA</th><td class="montant">{{ facture.total_tva|floatformat:2 }} €</td></tr>
-        <tr class="totaux__ttc"><th scope="row" colspan="4" class="totaux__label">Total TTC</th><td class="montant">{{ facture.total_ttc|floatformat:2 }} €</td></tr>
-      </tfoot>
     </table>
   </div>
+
+  {# Hors du tableau : sur téléphone il défile, et le total sortait de l'écran. #}
+  <p class="carte-projet__meta" style="text-align: right">
+    Total HT&nbsp;: {{ facture.total_ht|floatformat:2 }}&nbsp;€ · TVA&nbsp;: {{ facture.total_tva|floatformat:2 }}&nbsp;€
+  </p>
+  <p class="formulaire__actions" style="justify-content: flex-end">
+    <span class="total-encadre">Total TTC&nbsp;: {{ facture.total_ttc|floatformat:2 }} €</span>
+  </p>
 
   {% if not facture.lignes.all %}
     <p class="champ__erreur" role="alert">

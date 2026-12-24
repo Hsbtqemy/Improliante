@@ -2842,7 +2842,9 @@ def test_l_ecran_de_confirmation_montre_la_version_enregistree(client, db):
 
     assert "Théâtre municipal" in corps
     assert "Cachet" in corps
-    assert "240" in corps  # total TTC enregistré : 2 × 100 + 20 %
+    # Total TTC enregistré : 2 × 100 + 20 %. Hors du tableau, qui défile sur
+    # téléphone : on finaliserait sinon sans voir le montant.
+    assert "240" in corps.split("</table>")[1]
     facture.refresh_from_db()
     assert facture.numero is None  # regarder ne consomme aucun numéro
 
