@@ -207,7 +207,8 @@ par copie (cf. `_form_dossier` dans `apps/espace_membre/views.py`).
 Tout `Media` image est préparé à l'enregistrement (`medias/services.py`, appelé
 par `Media.save()` — le seul point que tous les chemins traversent, admin
 compris) : réduction à **2 000 px**, **vignette de 600 px**, dimensions
-stockées. Le **format d'origine est conservé** (une transparence ne s'aplatit
+stockées, **métadonnées retirées** (position GPS comprise, même sur une petite
+image). Le **format d'origine est conservé** (une transparence ne s'aplatit
 pas, l'URL ne change pas) et le fichier réduit est réécrit **sous le même nom**,
 par le stockage — `champ.save()` laisserait l'original à côté.
 
@@ -215,7 +216,13 @@ Le traitement est **idempotent** (sinon chaque `save` réencoderait) et
 **silencieux** sur un fichier absent ou illisible : c'est un confort, il ne doit
 pas faire échouer un téléversement. Remplacer le fichier d'un média jette les
 dimensions et la vignette d'avant. Le stock antérieur se reprend par
-`manage.py preparer_medias`.
+`manage.py preparer_medias` ; `--tout` repasse aussi sur les images déjà préparées,
+pour en retirer les métadonnées.
+
+Un tableau de gestion porte `tableau--fiches` : sous 48rem chaque ligne devient une
+carte, et chaque `<td>` sauf le premier nomme sa colonne par `data-label`. Un tableau
+sans lien ni champ reçoit `tabindex="0" role="region" aria-label` sur son
+`tableau-wrap`. Deux tests de `apps/common/tests.py` le retiennent.
 
 Côté gabarits, un seul fragment — `front/templates/_image.html` — porte
 `srcset` (vignette + image), `sizes`, `width`/`height` et le chargement différé.
