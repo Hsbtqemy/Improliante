@@ -26,6 +26,9 @@ provisionné côté VPS Infomaniak : la suite commence au premier `ssh`.
 - [ ] `TEST_POSTGRES=1 pytest` passe contre la base du VPS avant la première mise en ligne — la suite a été éprouvée sur un PostgreSQL local, pas encore sur celui-ci ; pytest ne s'installe plus avec `requirements.txt`, il faut `pip install -r requirements-dev.txt` sur la machine
 - [ ] `systemctl enable --now asso` laisse le service `active (running)` et le socket `/srv/asso/run/gunicorn.sock` présent
 
+- [x] `deploy.sh` charge lui-même `app.env` : lancé avec le seul environnement du webhook, il va jusqu'au redémarrage — éprouvé en local sur PostgreSQL, `pip` et `sudo` simulés
+- [ ] `/srv/asso/app.env` appartient à `deploy` : systemd le lit en root, `deploy.sh` non — `sudo -u deploy test -r /srv/asso/app.env` rend 0
+
 ### Réseau et TLS
 - [ ] **PUB-01** — `PROXIES_DE_CONFIANCE` vaut **1** dans `/srv/asso/app.env` dès qu'Nginx
   est en façade, et Nginx pose bien `X-Forwarded-For` avec
