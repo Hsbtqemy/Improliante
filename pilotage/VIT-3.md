@@ -37,7 +37,7 @@ statut: interrompu
 - [x] Affiches et portraits en carte étirés à 1200 px : `height: auto`, et un test pour toute classe passée à `_image.html`
 - [x] Textes d'accent illisibles en mode sombre sur 58 pages : 0 écart AA remesuré sur les 81 pages, et sur huit pages avec les dix-huit palettes, en clair et en sombre
 - [x] « Finaliser la facture » : le total tient à l'écran à 390 px
-- [ ] « Couleurs du site » ne recouvre plus la case de consentement de la page Contact à l'ouverture
+- [x] « Couleurs du site » ne recouvre plus la case de consentement de la page Contact à l'ouverture
 - [ ] Le voile des portraits « À la une » couvre toute la largeur du panneau, les noms alignés en bas
 - [ ] Les tableaux qui défilent (bilan, facture) s'atteignent au clavier
 - [ ] Sur 390 px, les actions des tableaux de gestion sont visibles sans défilement latéral
