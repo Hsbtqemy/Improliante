@@ -66,14 +66,15 @@
               <td class="montant">{{ adhesion.montant_verse|floatformat:2 }} €</td>
               {% with recus=adhesion.recus_fiscaux.all %}
                 <td>
-                  {% if recus %}
-                    {% for recu in recus %}
-                      <a href="{% url 'backoffice:telecharger_recu' recu.pk %}">Reçu émis ({{ recu.numero }})</a>
-                    {% endfor %}
-                  {% elif adhesion.a_jour and adhesion.montant_verse %}
-                    <a class="bouton-texte" href="{% url 'backoffice:creer_recu' %}?adhesion={{ adhesion.pk }}">Émettre un reçu</a>
-                  {% else %}
-                    <span class="ged-doc__desc">—</span>
+                  {% for recu in recus %}
+                    <a href="{% url 'backoffice:telecharger_recu' recu.pk %}">Reçu {% if recu.est_annule %}annulé{% else %}émis{% endif %} ({{ recu.numero }})</a>
+                  {% endfor %}
+                  {% if not adhesion.recu_actif %}
+                    {% if adhesion.a_jour and adhesion.montant_verse %}
+                      <a class="bouton-texte" href="{% url 'backoffice:creer_recu' %}?adhesion={{ adhesion.pk }}">Émettre un reçu</a>
+                    {% elif not recus %}
+                      <span class="ged-doc__desc">—</span>
+                    {% endif %}
                   {% endif %}
                 </td>
                 <td>

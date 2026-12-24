@@ -59,9 +59,17 @@ class RecuFiscalAdmin(admin.ModelAdmin):
     L'émission passe par le service (numéro légal + snapshot) : pas de création
     directe ici. Un reçu émis ne se retouche plus et ne se supprime pas — pas
     même ses rattachements comptables, qui changent ce que le registre raconte.
-    Une erreur se corrige par une pièce, pas par une réécriture."""
+    Une erreur se corrige en annulant le reçu depuis le registre du bureau, qui
+    garde la pièce et son motif — pas par une réécriture."""
 
-    list_display = ("numero", "donateur_nom", "type_versement", "montant", "date_emission")
+    list_display = (
+        "numero",
+        "donateur_nom",
+        "type_versement",
+        "montant",
+        "date_emission",
+        "annule_le",
+    )
     list_filter = ("type_versement", "forme", "date_emission")
     search_fields = ("numero", "donateur_nom")
     date_hierarchy = "date_emission"

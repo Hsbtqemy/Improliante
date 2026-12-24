@@ -34,13 +34,17 @@ from apps.facturation.services import (
     DevisDejaFacture,
     FactureDejaValidee,
     FactureNonAvoirable,
+    FactureNonPayable,
     FactureSansLigne,
     MontantIncoherent,
     assurer_pdf_facture,
     creer_avoir,
     dupliquer_facture,
+    factures_impayees,
+    marquer_payee,
     numeroter_devis,
     pdf_de_facture,
+    resume_facturation,
     transformer_en_facture,
     valider_facture,
 )
@@ -1046,3 +1050,73 @@ def test_dupliquer_un_brouillon_est_possible(client_facture):
 
     assert copie.statut == Facture.Statut.BROUILLON
     assert copie.objet == "Modèle"
+
+
+# --- Reste dû et suivi du paiement (audit de décembre 2026) ------------------
+
+
+def test_une_facture_annulee_par_un_avoir_n_attend_plus_de_paiement(client_facture):
+    facture = _facture_validee(client_facture)
+    avoir = creer_avoir(facture)
+    assert resume_facturation()["en_attente_montant"] == Decimal("240.00")  # brouillon : sans effet
+
+    valider_facture(avoir)
+
+    facture.refresh_from_db()
+    assert facture.statut == Facture.Statut.ANNULEE
+    assert factures_impayees() == []
+    resume = resume_facturation()
+    assert (resume["en_attente_nb"], resume["en_attente_montant"]) == (0, Decimal("0.00"))
+
+
+def test_un_avoir_partiel_reduit_le_reste_du(client_facture):
+    facture = _facture_validee(client_facture)  # 2 × 100 + 20 % = 240
+    avoir = creer_avoir(facture)
+    avoir.lignes.update(quantite=Decimal("-1"))
+    valider_facture(avoir)
+
+    facture.refresh_from_db()
+    assert facture.statut == Facture.Statut.VALIDEE
+    assert [f.reste_du for f in factures_impayees()] == [Decimal("120.00")]
+    assert resume_facturation()["en_attente_montant"] == Decimal("120.00")
+
+
+def test_une_facture_deja_soldee_avant_ce_correctif_n_est_plus_reclamee(client_facture):
+    """Celles annulées plus tôt sont restées « Validée » : le reste dû suffit."""
+    facture = _facture_validee(client_facture)
+    valider_facture(creer_avoir(facture))
+    Facture.objects.filter(pk=facture.pk).update(statut=Facture.Statut.VALIDEE)
+
+    assert factures_impayees() == []
+
+
+def test_un_avoir_ne_defait_pas_un_paiement(client_facture):
+    facture = _facture_validee(client_facture)
+    marquer_payee(facture)
+    valider_facture(creer_avoir(facture))
+
+    facture.refresh_from_db()
+    assert facture.statut == Facture.Statut.PAYEE
+
+
+def test_marquer_payee(client_facture):
+    facture = _facture_validee(client_facture)
+    numero = facture.numero
+
+    assert marquer_payee(facture) is True
+    assert marquer_payee(facture) is False  # second clic d'un double clic
+
+    facture.refresh_from_db()
+    assert (facture.statut, facture.numero) == (Facture.Statut.PAYEE, numero)
+    assert factures_impayees() == []
+
+
+def test_marquer_payee_refuse_ce_qui_n_attend_pas_de_paiement(client_facture):
+    brouillon = Facture.objects.create(client=client_facture)
+    annulee = _facture_validee(client_facture)
+    avoir = creer_avoir(annulee)
+    valider_facture(avoir)
+
+    for piece in (brouillon, annulee, avoir):
+        with pytest.raises(FactureNonPayable):
+            marquer_payee(piece)

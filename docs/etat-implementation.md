@@ -290,7 +290,7 @@ Les devis sont numérotés plus souplement (préfixe `D`, sans criticité légal
 Toute transition relit sa pièce **sous verrou avant de la contrôler** : l'instance
 reçue par un service peut être périmée (double clic, deux onglets), et tester son
 état ne prouve rien. Vaut pour `valider_facture`, `transformer_en_facture`,
-`creer_avoir`, `emettre_recu` (un versement = un seul reçu) et
+`creer_avoir`, `emettre_recu` (un versement = un seul reçu en vigueur) et
 `remplacer_document` (une seule version courante). L'édition d'un brouillon suit
 la même règle : `form.save()` réécrit toute l'instance lue à l'ouverture de la
 page, et effacerait le numéro d'une facture validée entre-temps.
@@ -304,6 +304,12 @@ Le quorum se calcule sur le **registre électoral** de la réunion : tous les
 électeurs y sont inscrits — absents compris — par `preremplir_droit_de_vote`
 (membre actif, et à jour de cotisation si les statuts le demandent). Un registre
 réduit aux présents ferait paraître le quorum atteint alors qu'il ne l'est pas.
+
+Un membre **représenté** n'est compté que si le porteur de son pouvoir est noté
+présent. La règle est un paramètre (`pouvoir_exige_porteur_present`, vrai par
+défaut), figé à la clôture comme les seuils ; une séance close avant décembre 2026
+garde le calcul d'avant. La fiche, la convocation et le PV disent quels pouvoirs
+ne comptent pas (`pouvoirs_de_la_reunion`).
 
 À la **clôture** (statut « archivée »), les seuils statutaires du jour sont figés
 dans `Reunion.regles_figees` et le registre ne se rouvre plus : modifier ensuite
@@ -338,6 +344,18 @@ supprimer_adhesion`), sans quoi la pièce survivait en cessant de dire quelle
 cotisation elle couvre. L'écran n'offre plus le bouton, l'admin refuse aussi, et
 le message nomme le reçu. Les **transactions** liées restent détachées : une
 écriture budgétaire est interne, elle n'est partie chez personne.
+
+Un reçu erroné **s'annule** (`annuler_recu`, motif obligatoire) : il garde son
+numéro, ses données et son PDF, reste au registre, et l'adhésion peut recevoir un
+remplaçant sous un nouveau numéro. L'émission passe par `controler_versement` :
+montant positif, date de versement non future et, pour une adhésion, montant au
+plus égal au versé. Un don saisi à la main n'a rien à quoi être comparé.
+
+### Reste dû
+Une facture attend un paiement si elle est « validée » **et** que ses avoirs émis
+ne la soldent pas : `factures_impayees` est la seule lecture, pour le hub Finances
+comme pour les retards. Un avoir qui la solde la passe « annulée » ; `marquer_payee`
+la passe « payée » depuis sa fiche.
 
 ### Invariants d'une pièce émise
 `valider_facture` refuse : une pièce déjà émise, une pièce sans ligne, un avoir

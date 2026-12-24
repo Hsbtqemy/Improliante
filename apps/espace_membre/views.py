@@ -1417,8 +1417,9 @@ def _reponse_du_membre(reunion, membre):
     if membre is None:
         return None, None, None
     ma_presence = reunion.presences.filter(membre=membre).first()
-    pouvoir_donne = reunion.pouvoirs.filter(mandant=membre).select_related("mandataire").first()
-    pouvoir_recu = reunion.pouvoirs.filter(mandataire=membre).select_related("mandant").first()
+    pouvoirs = gouvernance_services.pouvoirs_de_la_reunion(reunion)
+    pouvoir_donne = next((p for p in pouvoirs if p.mandant_id == membre.pk), None)
+    pouvoir_recu = next((p for p in pouvoirs if p.mandataire_id == membre.pk), None)
     return ma_presence, pouvoir_donne, pouvoir_recu
 
 
@@ -1456,6 +1457,15 @@ def detail_convocation(request, pk):
                     messages.error(request, str(exc))
                 else:
                     messages.success(request, "Votre réponse a été enregistrée.")
+                    if statut != Presence.Statut.PRESENT and pouvoir_recu is not None:
+                        # Aucun courriel ne part encore : c'est à la personne qui
+                        # se décommande de prévenir celle qui comptait sur elle.
+                        messages.warning(
+                            request,
+                            f"{pouvoir_recu.mandant} vous avait donné pouvoir : sans vous, "
+                            "ce pouvoir ne compte pas dans le quorum. Prévenez cette personne "
+                            "pour qu'elle choisisse quelqu'un d'autre.",
+                        )
                     return redirect("espace_membre:detail_convocation", pk=reunion.pk)
         else:
             initial = {}
@@ -1514,6 +1524,11 @@ def telecharger_recu(request, pk):
     if membre is None:
         raise Http404
     recu = get_object_or_404(RecuFiscal, pk=pk, membre=membre)
+    if recu.est_annule:
+        messages.error(
+            request, f"Le reçu {recu.numero} a été annulé par le bureau : il ne vaut plus."
+        )
+        return redirect(reverse("espace_membre:mes_fichiers") + "#t-recus")
     try:
         assurer_pdf_recu(recu)
     except RenduPDFIndisponible as exc:

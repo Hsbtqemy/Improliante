@@ -3053,3 +3053,37 @@ def test_abandonner_ne_touche_pas_au_brouillon_d_un_autre(client, db):
 
     assert brouillon_de(bob).bio == "Brouillon de Bob."
     assert brouillon_en_attente(bob) is True
+
+
+# --- Audit de décembre 2026 : reçu annulé, porteur de pouvoir ----------------
+
+
+def test_un_recu_annule_reste_visible_mais_ne_se_telecharge_plus(client, db):
+    from apps.budget.services import annuler_recu
+
+    membre = _membre("alice")
+    recu = _recu_pour(membre)
+    annuler_recu(recu, par=None, motif="Montant erroné")
+    client.force_login(membre.user)
+    url = f"/espace/recus/{recu.pk}/telecharger/"
+
+    corps = client.get("/espace/fichiers/").content.decode()
+    assert recu.numero in corps
+    assert "Annulé" in corps
+    assert url not in corps
+    reponse = client.get(url, follow=True)
+    assert "a été annulé par le bureau" in reponse.content.decode()
+
+
+def test_le_porteur_qui_se_decommande_et_son_mandant_sont_avertis(client, db):
+    mandant, porteur = _membre("alice"), _membre("bob")
+    reunion = _ag_convoquee()
+    url = f"/espace/convocations/{reunion.pk}/"
+    client.force_login(mandant.user)
+    client.post(url, {"statut": Presence.Statut.REPRESENTE, "mandataire": porteur.pk})
+    assert "que si elle vient" in client.get(url).content.decode()
+
+    client.force_login(porteur.user)
+    client.post(url, {"statut": Presence.Statut.PRESENT})
+    reponse = client.post(url, {"statut": Presence.Statut.ABSENT}, follow=True)
+    assert "Prévenez cette personne" in reponse.content.decode()

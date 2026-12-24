@@ -81,6 +81,13 @@ class Adhesion(models.Model):
         return f"{self.membre} — {self.saison}"
 
     @property
+    def recu_actif(self) -> RecuFiscal | None:
+        """Le reçu en vigueur, s'il y en a un : un reçu annulé n'en est plus un.
+
+        Filtre en Python pour profiter d'un `prefetch_related("recus_fiscaux")`."""
+        return next((r for r in self.recus_fiscaux.all() if not r.est_annule), None)
+
+    @property
     def a_jour(self) -> bool:
         """Vrai si l'adhésion est réglée ou exonérée (droit de vote éventuel)."""
         return self.statut in {self.Statut.PAYEE, self.Statut.EXONEREE}
@@ -252,6 +259,20 @@ class RecuFiscal(Horodatage):
         verbose_name="signataire",
     )
 
+    # Annulation tracée : le reçu garde son numéro, ses données et son PDF, et
+    # reste au registre. Ces trois champs sont les seuls qui bougent après
+    # l'émission, une seule fois, par `services.annuler_recu`.
+    annule_le = models.DateTimeField("annulé le", null=True, blank=True)
+    annule_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="recus_annules",
+        verbose_name="annulé par",
+    )
+    motif_annulation = models.CharField("motif de l'annulation", max_length=300, blank=True)
+
     class Meta:
         verbose_name = "reçu fiscal"
         verbose_name_plural = "reçus fiscaux"
@@ -259,6 +280,10 @@ class RecuFiscal(Horodatage):
 
     def __str__(self) -> str:
         return f"Reçu {self.numero} — {self.donateur_nom}"
+
+    @property
+    def est_annule(self) -> bool:
+        return self.annule_le is not None
 
 
 class SoldeTresorerie(models.Model):

@@ -96,6 +96,17 @@ class RecuFiscalForm(forms.ModelForm):
         return montant
 
 
+class AnnulationRecuForm(forms.Form):
+    """Motif d'annulation d'un reçu fiscal, conservé au registre."""
+
+    motif = forms.CharField(
+        label="Motif de l'annulation",
+        max_length=300,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Par exemple : montant erroné, remplacé par un nouveau reçu.",
+    )
+
+
 class ClientForm(forms.ModelForm):
     """Création / édition d'un client (destinataire de facture)."""
 

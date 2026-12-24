@@ -274,6 +274,7 @@ Aucune règle statutaire codée en dur. Objet de configuration éditable :
 
 - `vote_réservé_aux_membres_à_jour` : **à paramétrer selon les statuts** (valeur par défaut prudente en attendant)
 - `max_pouvoirs_par_personne` (ex. 2)
+- `pouvoir_exige_porteur_present` : un représenté ne compte au quorum que si son mandataire est présent (vrai par défaut)
 - `quorum_AG_ordinaire` (ex. 1/3)
 - `quorum_AG_extraordinaire` (ex. 1/2)
 - `majorité_simple` (> 50 %)

@@ -37,6 +37,14 @@ class ParametresGouvernance(models.Model):
     max_pouvoirs_par_personne = models.PositiveIntegerField(
         "nombre max de pouvoirs par personne", default=2
     )
+    pouvoir_exige_porteur_present = models.BooleanField(
+        "un pouvoir ne compte que si son porteur est présent",
+        default=True,
+        help_text=(
+            "Pour le quorum : un membre représenté n'est compté que si la personne "
+            "qui porte son pouvoir est elle-même présente."
+        ),
+    )
     # Ratios exprimés entre 0 et 1 (ex. 0.333 = 1/3, 0.5 = 1/2, 0.667 = 2/3).
     quorum_ag_ordinaire = models.DecimalField(
         "quorum AG ordinaire", max_digits=4, decimal_places=3, default=Decimal("0.333")

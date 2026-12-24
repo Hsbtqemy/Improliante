@@ -25,7 +25,12 @@
           </li>
         {% endif %}
         {% if pouvoir_donne %}
-          <li>Vous avez donné pouvoir à <strong>{{ pouvoir_donne.mandataire }}</strong>.</li>
+          <li>Vous avez donné pouvoir à <strong>{{ pouvoir_donne.mandataire }}</strong>.
+            {% if not pouvoir_donne.compte_au_quorum %}
+              Cette personne n'est pas notée présente pour l'instant : votre pouvoir ne
+              comptera dans le quorum que si elle vient.
+            {% endif %}
+          </li>
         {% endif %}
         {% if pouvoir_recu %}
           <li>Vous représentez <strong>{{ pouvoir_recu.mandant }}</strong>.</li>
