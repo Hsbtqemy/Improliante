@@ -79,6 +79,9 @@
         <strong>{{ quorum.presents_representes }}</strong> présents ou représentés sur
         <strong>{{ quorum.electorat }}</strong> membres votants — seuil statutaire {{ quorum.seuil }} :
         {% if quorum.atteint %}<span class="badge-ok">quorum atteint</span>{% else %}<span class="badge-ko">quorum non atteint</span>{% endif %}.
+        {% if quorum.representes_sans_porteur %}
+          {{ quorum.representes_sans_porteur }} membre(s) représenté(s) sans porteur présent, non compté(s).
+        {% endif %}
       {% else %}
         Pas de quorum statutaire pour ce type de réunion
         ({{ quorum.presents_representes }} présents ou représentés).

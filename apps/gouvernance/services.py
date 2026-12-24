@@ -4,7 +4,9 @@ Calculs statutaires (quorum, adoption des résolutions, contrôle des pouvoirs) 
 lisant `ParametresGouvernance` — aucune règle n'est codée en dur.
 
 Conventions (documentées, ajustables via les paramètres) :
-- Quorum = (présents + représentés parmi les votants) / électorat enregistré,
+- Quorum = (présents + représentés parmi les votants) / électorat enregistré.
+  Un représenté ne compte que si le porteur de son pouvoir est présent
+  (`pouvoir_exige_porteur_present`) : une voix que personne ne porte n'est pas là ;
   l'électorat étant le nombre de `Presence` avec `peut_voter=True` de la réunion.
   Seuil selon le type d'AG ; pas de quorum pour une réunion de bureau.
 - Adoption : dénominateur = suffrages exprimés (défaut) ou présents/représentés,
@@ -58,6 +60,8 @@ class ResultatQuorum:
     presents_representes: int
     electorat: int
     seuil: Decimal
+    # Votants notés « représentés » mais non comptés : porteur absent, ou aucun pouvoir.
+    representes_sans_porteur: int = 0
 
 
 @dataclass(frozen=True)
@@ -68,6 +72,7 @@ class ReglesApplicables:
     majorite_simple: Decimal
     majorite_qualifiee: Decimal
     base_majorite: str
+    pouvoir_exige_porteur_present: bool
     figees: bool
 
 
@@ -93,6 +98,9 @@ def regles_applicables(reunion: Reunion) -> ReglesApplicables:
             majorite_simple=Decimal(figees["majorite_simple"]),
             majorite_qualifiee=Decimal(figees["majorite_qualifiee"]),
             base_majorite=figees["base_majorite"],
+            # Absente des séances closes avant cette règle (décembre 2026) : elles
+            # se sont tenues sans, leur quorum ne se réécrit pas.
+            pouvoir_exige_porteur_present=figees.get("pouvoir_exige_porteur_present", False),
             figees=True,
         )
     params = ParametresGouvernance.load()
@@ -101,6 +109,7 @@ def regles_applicables(reunion: Reunion) -> ReglesApplicables:
         majorite_simple=params.majorite_simple,
         majorite_qualifiee=params.majorite_qualifiee,
         base_majorite=params.base_majorite,
+        pouvoir_exige_porteur_present=params.pouvoir_exige_porteur_present,
         figees=False,
     )
 
@@ -120,6 +129,7 @@ def figer_les_regles(reunion: Reunion) -> bool:
         "majorite_simple": str(regles.majorite_simple),
         "majorite_qualifiee": str(regles.majorite_qualifiee),
         "base_majorite": regles.base_majorite,
+        "pouvoir_exige_porteur_present": regles.pouvoir_exige_porteur_present,
         "fige_le": timezone.now().isoformat(),
     }
     reunion.save(update_fields=["regles_figees"])
@@ -250,27 +260,53 @@ def enregistrer_compte_rendu(
                 bloc.save(update_fields=["titre", "texte"])
 
 
+def pouvoirs_de_la_reunion(reunion: Reunion) -> list[Pouvoir]:
+    """Les pouvoirs d'une réunion, `compte_au_quorum` posé sur chacun.
+
+    Lu par le calcul du quorum, par la fiche du bureau et par la convocation du
+    membre : c'est la même réponse partout. La présence du porteur est relue à
+    chaque fois, donc un porteur qui se décommande — ou qui donne pouvoir à son
+    tour — cesse aussitôt de faire compter les voix qu'il portait."""
+    exige = regles_applicables(reunion).pouvoir_exige_porteur_present
+    presents = set(
+        reunion.presences.filter(statut=Presence.Statut.PRESENT).values_list("membre_id", flat=True)
+    )
+    pouvoirs = list(reunion.pouvoirs.select_related("mandant", "mandataire"))
+    for pouvoir in pouvoirs:
+        pouvoir.compte_au_quorum = not exige or pouvoir.mandataire_id in presents
+    return pouvoirs
+
+
 def calcul_quorum(reunion: Reunion) -> ResultatQuorum:
     """Calcule le quorum sur le REGISTRE ÉLECTORAL de la réunion.
 
     Dénominateur : les électeurs inscrits au registre (cf.
-    `preremplir_droit_de_vote`), absents compris. Seuil : celui figé à la
+    `preremplir_droit_de_vote`), absents compris. Numérateur : les votants
+    présents, et les représentés dont le pouvoir est porté par quelqu'un de
+    présent (règle paramétrable, figée elle aussi à la clôture). Seuil : celui figé à la
     clôture si la réunion est close, celui des paramètres courants sinon."""
     votants = reunion.presences.filter(peut_voter=True)
     electorat = votants.count()
-    presents_representes = votants.filter(
-        statut__in=[Presence.Statut.PRESENT, Presence.Statut.REPRESENTE]
-    ).count()
+    regles = regles_applicables(reunion)
+    representes = votants.filter(statut=Presence.Statut.REPRESENTE)
+    nb_representes = nb_comptes = representes.count()
+    if regles.pouvoir_exige_porteur_present:
+        portes = [p.mandant_id for p in pouvoirs_de_la_reunion(reunion) if p.compte_au_quorum]
+        nb_comptes = representes.filter(membre__in=portes).count()
+    sans_porteur = nb_representes - nb_comptes
+    presents_representes = votants.filter(statut=Presence.Statut.PRESENT).count() + nb_comptes
 
     if reunion.type_reunion not in (
         Reunion.TypeReunion.AG_ORDINAIRE,
         Reunion.TypeReunion.AG_EXTRAORDINAIRE,
     ):  # réunion de bureau : pas de quorum statutaire
-        return ResultatQuorum(False, True, presents_representes, electorat, Decimal("0"))
+        return ResultatQuorum(
+            False, True, presents_representes, electorat, Decimal("0"), sans_porteur
+        )
 
-    seuil = regles_applicables(reunion).quorum
+    seuil = regles.quorum
     atteint = electorat > 0 and _proportion(presents_representes, electorat) >= seuil
-    return ResultatQuorum(True, atteint, presents_representes, electorat, seuil)
+    return ResultatQuorum(True, atteint, presents_representes, electorat, seuil, sans_porteur)
 
 
 @dataclass(frozen=True)

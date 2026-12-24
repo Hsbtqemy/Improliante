@@ -110,8 +110,9 @@ class FactureAdmin(admin.ModelAdmin):
             # Le statut d'un brouillon ne change qu'en validant (action) : choisi
             # dans une liste, « Validée » passerait sans numéro.
             return (*self.readonly_fields, "statut")
-        # Pièce émise : tout est figé sauf le suivi de paiement — aucun écran du
-        # bureau ne marque encore une facture payée, l'admin est ce chemin-là.
+        # Pièce émise : tout est figé sauf le suivi de paiement. Le bureau marque
+        # une facture payée depuis sa fiche ; l'admin reste le chemin pour
+        # corriger un statut posé par erreur.
         # `instantane` est écarté de l'affichage : c'est une archive technique,
         # illisible en bloc, et le PDF en est déjà la forme lisible.
         return tuple(

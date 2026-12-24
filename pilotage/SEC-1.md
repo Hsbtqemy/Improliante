@@ -39,7 +39,7 @@ constats sur trente sont clos.
 - [x] FRONT-06 : le niveau de confidentialité le plus ouvert s'appelle « Tout compte connecté » — il ne met rien en ligne, et il est plus large que « Membres »
 
 ### Constats du rapport encore ouverts, à programmer
-- [x] **PUB-01**, la limite : contact, réservations et « mot de passe oublié » refusent au-delà d'un nombre d'envois par origine et par fenêtre, réglable. L'origine ne se LIT pas dans `X-Forwarded-For` — le client l'écrit — mais se compte à partir de la droite, selon `PROXIES_DE_CONFIANCE`. À zéro, l'en-tête est ignoré
+- [x] **PUB-01**, la limite : contact, réservations et « mot de passe oublié » refusent au-delà d'un nombre d'envois par origine et par fenêtre, réglable. L'origine ne se LIT pas dans `X-Forwarded-For` — le client l'écrit — mais se compte à partir de la droite, selon `PROXIES_DE_CONFIANCE`. À zéro, l'en-tête est ignoré. **Cochée à tort en septembre** : la fenêtre expirait en 5 minutes et 12 envois simultanés passaient pour une limite de 5. Refaite en décembre sur une table dédiée, avec un test qui avance l'horloge et un test de rafale sur PostgreSQL
 - [x] **PUB-01**, la borne du message : le champ de contact a une longueur maximale, réglable. L'audit le relevait comme « pas de longueur métier explicite »
 - [ ] **PUB-01**, la jauge : une réservation successive peut encore saturer un événement. Un plafond par adresse a été écrit puis RETIRÉ — deux tests le refusaient, et le dépôt avait tranché en toutes lettres : « bloquer par e-mail donnerait une fausse sécurité (on en change en une seconde) tout en gênant un cas légitime ». La limite de débit rend la saturation lente, pas impossible. La réponse que l'audit suggère est une confirmation de réservation qui EXPIRE si elle n'est pas confirmée — elle demande un envoi de courriel qui fonctionne, donc DEP-1, et c'est un arbitrage de produit avant d'être une tâche
 - [x] Le formulaire de « mot de passe oublié » ne permet plus de noyer la boîte d'un membre : il se borne DEUX fois, par origine et par adresse visée, et l'ordre compte — l'origine sort sans toucher au compteur de l'adresse, sinon un attaquant depuis une origine bloquée épuiserait la part de sa victime. Refuser ne change rien à ce que la page affiche, donc n'ouvre pas l'énumération des comptes
@@ -63,6 +63,15 @@ constats sur trente sont clos.
 - [x] PERF-01, les images : réduites à 2 000 px au téléversement, flanquées d'une vignette de 600 px proposée en `srcset` (avec `sizes`, sans quoi le navigateur reprend la grande), et dimensions stockées pour que la place soit réservée. Le stock déjà en base se reprend par `manage.py preparer_medias` — case portée par DEP-1
 - [ ] **SEC-03**, **OPS-01**, **OPS-02** et **OPS-03** sont portés par DEP-1, où le report a été décidé, et ses cases les citent désormais nommément — une zone « Protections différées au déploiement » dit lesquelles des cinq protections restent à activer. La case reste OUVERTE parce que les constats le sont : elle tombe avec les cases de DEP-1 qui les portent, pas avec leur simple mention
 - [ ] **FRONT-04** est porté par VIT-4, qui le cite dans son `Reste` sous « Constats d'audit portés » : sa moitié données est faite, sa moitié identité attend VIT-3. **FRONT-05** y est ouvert aussi : il porte sur la fiche de PROJET, que le circuit construit pour la page artiste n'a pas touchée. GED-02 et GED-03 restent en v2 assumée, sans case ici
+
+### Audit de décembre 2026
+- [x] Django, Pillow, WeasyPrint et DRF sont relevés : `pip-audit` ne signale plus qu'une alerte Pillow, sans version corrigée publiée
+- [ ] CVE-2026-137940 (Pillow 13.0.0) : relever Pillow dès qu'une version corrigée paraît
+- [x] Une facture soldée par ses avoirs n'est plus réclamée ; un avoir partiel réduit le reste dû ; la fiche permet « Marquer payée »
+- [x] Un reçu d'adhésion ne dépasse pas le montant versé, aucun reçu ne porte un versement futur, et un reçu erroné s'annule avec un motif en gardant son numéro
+- [ ] L'association et son comptable valident la forme de l'annulation d'un reçu : numéro conservé, PDF d'origine archivé sans filigrane, aucune mention « annule et remplace » sur le remplaçant
+- [x] Un membre représenté ne compte au quorum que si le porteur de son pouvoir est présent, sauf réglage contraire dans les paramètres de gouvernance
+- [ ] L'association confronte cette règle de quorum à ses statuts
 
 ## Contexte
 

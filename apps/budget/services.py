@@ -36,6 +36,14 @@ class RecuDejaEmis(Exception):
     """Levée quand le versement visé a déjà donné lieu à un reçu Cerfa."""
 
 
+class VersementInvalide(Exception):
+    """Levée quand le reçu attesterait un versement qui n'a pas eu lieu."""
+
+
+class RecuNonAnnulable(Exception):
+    """Levée quand un reçu est déjà annulé, ou annulé sans motif."""
+
+
 class AdhesionAvecRecu(Exception):
     """Levée quand on tente de supprimer une adhésion dont un reçu a été émis."""
 
@@ -70,6 +78,32 @@ def supprimer_adhesion(adhesion) -> None:
     courante.delete()
 
 
+def controler_versement(
+    *, montant: Decimal, date_versement: date, adhesion=None, jour: date | None = None
+) -> None:
+    """Refuse un reçu qui attesterait un versement inexistant.
+
+    Un montant nul ou négatif, un versement daté après l'émission et, pour une
+    adhésion, un montant supérieur à ce qui a été versé. Un don saisi à la main
+    n'est rattaché à aucun enregistrement : son montant reste sous la
+    responsabilité de qui l'émet. Appelée par `emettre_recu`, et par l'écran
+    avant un aperçu."""
+    if montant is None or montant <= 0:
+        raise VersementInvalide("Le montant d'un reçu doit être strictement positif.")
+    if date_versement > (jour or timezone.localdate()):
+        raise VersementInvalide(
+            f"Le versement est daté du {date_versement:%d/%m/%Y}, après l'émission du reçu : "
+            "un reçu atteste un versement déjà reçu."
+        )
+    if adhesion is not None and montant > adhesion.montant_verse:
+        verse = f"{adhesion.montant_verse:.2f}".replace(".", ",")
+        raise VersementInvalide(
+            f"L'adhésion de {adhesion.membre} n'enregistre que {verse} € versés : "
+            "le reçu ne peut pas dépasser ce montant. Corrigez d'abord l'adhésion "
+            "si le versement est bien arrivé."
+        )
+
+
 @transaction.atomic
 def emettre_recu(
     *,
@@ -92,21 +126,26 @@ def emettre_recu(
 
     Numéro au format ``R{annee}-{séquence:04d}``.
 
-    Un versement ne donne lieu qu'à UN seul reçu : l'adhésion source est relue
-    sous verrou, et un second appel lève `RecuDejaEmis`. Ce garde-fou vivait
-    dans la vue, où un double clic passait à côté — et où ni l'admin ni le shell
-    ne le voyaient.
+    Un versement ne donne lieu qu'à UN seul reçu EN VIGUEUR : l'adhésion source
+    est relue sous verrou, et un second appel lève `RecuDejaEmis` tant que le
+    premier n'a pas été annulé (`annuler_recu`). Ce garde-fou vivait dans la vue,
+    où un double clic passait à côté — et où ni l'admin ni le shell ne le
+    voyaient. Le versement lui-même est contrôlé par `controler_versement`, avant
+    qu'un numéro ne soit consommé.
     """
+    jour = date_emission or timezone.localdate()
+    verrouillee = None
     if adhesion is not None:
         verrouillee = Adhesion.objects.select_for_update().get(pk=adhesion.pk)
-        existant = verrouillee.recus_fiscaux.first()
+        existant = verrouillee.recu_actif
         if existant is not None:
             raise RecuDejaEmis(
                 f"Un reçu fiscal ({existant.numero}) a déjà été émis pour l'adhésion "
                 f"de {verrouillee.membre}."
             )
-
-    jour = date_emission or timezone.localdate()
+    controler_versement(
+        montant=montant, date_versement=date_versement, adhesion=verrouillee, jour=jour
+    )
 
     # get_or_create couvre le 1er reçu de l'année ; on reprend la ligne SOUS
     # VERROU pour incrémenter de façon sûre (unicité garantie sur PostgreSQL).
@@ -143,6 +182,30 @@ def emettre_recu(
     # légalement attribué (`robust` journalise au lieu de lever).
     transaction.on_commit(partial(_figer_pdf_recu, recu.pk), robust=True)
     return recu
+
+
+@transaction.atomic
+def annuler_recu(recu: RecuFiscal, *, par, motif: str) -> RecuFiscal:
+    """Annule un reçu émis par erreur, sans rien effacer.
+
+    Le numéro reste attribué (la série n'a pas de trou), les données et le PDF
+    restent ce qu'ils étaient : on ajoute seulement qui a annulé, quand et
+    pourquoi. L'adhésion peut alors recevoir un reçu de remplacement, sous son
+    propre numéro. L'annulation ne se défait pas."""
+    motif = motif.strip()
+    if not motif:
+        raise RecuNonAnnulable("Indiquez le motif de l'annulation.")
+    # Même ordre de verrous que `emettre_recu` : l'adhésion d'abord.
+    if recu.adhesion_id:
+        Adhesion.objects.select_for_update().filter(pk=recu.adhesion_id).first()
+    courant = RecuFiscal.objects.select_for_update().get(pk=recu.pk)
+    if courant.est_annule:
+        raise RecuNonAnnulable(f"Le reçu {courant.numero} est déjà annulé.")
+    courant.annule_le = timezone.now()
+    courant.annule_par = par
+    courant.motif_annulation = motif
+    courant.save(update_fields=["annule_le", "annule_par", "motif_annulation", "date_modification"])
+    return courant
 
 
 def donnees_depuis_adhesion(adhesion) -> dict:
@@ -305,10 +368,12 @@ def resume_cotisations(saison) -> dict:
     """Chiffres clés cotisations + reçus fiscaux pour le hub Finances.
 
     Les adhésions sont bornées à la `saison` ; les reçus fiscaux (sans lien
-    direct à la saison) sont comptés toutes périodes confondues."""
+    direct à la saison) sont comptés toutes périodes confondues, annulés exclus."""
     adhesions = Adhesion.objects.filter(saison=saison) if saison else Adhesion.objects.none()
     montants = adhesions.aggregate(verse=Sum("montant_verse"), attendu=Sum("montant_attendu"))
-    recus = RecuFiscal.objects.aggregate(nb=Count("id"), montant=Sum("montant"))
+    recus = RecuFiscal.objects.filter(annule_le=None).aggregate(
+        nb=Count("id"), montant=Sum("montant")
+    )
     return {
         "adhesions_nb": adhesions.count(),
         "adhesions_en_attente": adhesions.filter(statut=Adhesion.Statut.EN_ATTENTE).count(),

@@ -153,9 +153,11 @@ class ReunionAdmin(admin.ModelAdmin):
         if not resultat.applicable:
             return "non applicable (réunion de bureau)"
         etat = "atteint" if resultat.atteint else "NON atteint"
+        ecartes = resultat.representes_sans_porteur
+        suite = f" — {ecartes} représenté(s) sans porteur présent, non compté(s)" if ecartes else ""
         return (
             f"{etat} — {resultat.presents_representes}/{resultat.electorat} "
-            f"(seuil {resultat.seuil})"
+            f"(seuil {resultat.seuil}){suite}"
         )
 
 

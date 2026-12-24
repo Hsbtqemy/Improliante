@@ -36,9 +36,13 @@ from apps.budget.models import (
 from apps.budget.services import (
     AdhesionAvecRecu,
     RecuDejaEmis,
+    RecuNonAnnulable,
+    VersementInvalide,
+    annuler_recu,
     assurer_pdf_recu,
     bilan_par_categorie,
     classeur_bilan,
+    controler_versement,
     donnees_depuis_adhesion,
     emettre_recu,
     pdf_de_recu,
@@ -68,14 +72,18 @@ from apps.facturation.services import (
     DevisDejaFacture,
     FactureDejaValidee,
     FactureNonAvoirable,
+    FactureNonPayable,
     ValidationRefusee,
     assurer_pdf_facture,
     creer_avoir,
     devis_deja_facture,
     dupliquer_facture,
+    factures_impayees,
+    marquer_payee,
     numeroter_devis,
     pdf_de_devis,
     pdf_de_facture,
+    reste_apres_avoirs,
     resume_facturation,
     transformer_en_facture,
     valider_facture,
@@ -95,6 +103,7 @@ from apps.gouvernance.services import (
     figer_les_regles,
     generer_compte_rendu,
     mandataires_en_exces,
+    pouvoirs_de_la_reunion,
     preremplir_droit_de_vote,
     regles_applicables,
     resultat_resolution,
@@ -108,6 +117,7 @@ from apps.vitrine.views import apercu_fiche_membre
 
 from .forms import (
     AdhesionForm,
+    AnnulationRecuForm,
     BlocCompteRenduForm,
     CategorieForm,
     ClientForm,
@@ -227,9 +237,14 @@ def _signaux(contexte):
             # `RecuFiscal.adhesion` existe : une cotisation payée sans reçu se
             # déduit, et personne ne la déduisait. Un constat, pas une
             # injonction — toutes ne donnent pas forcément lieu à un reçu.
-            "nombre": Adhesion.objects.filter(
-                statut=Adhesion.Statut.PAYEE, recus_fiscaux__isnull=True
-            ).count(),
+            # Un reçu annulé ne compte pas : il attend son remplaçant.
+            "nombre": Adhesion.objects.filter(statut=Adhesion.Statut.PAYEE)
+            .exclude(
+                pk__in=RecuFiscal.objects.filter(annule_le=None, adhesion__isnull=False).values(
+                    "adhesion"
+                )
+            )
+            .count(),
             "label": "cotisation(s) payée(s) sans reçu fiscal",
             "url": reverse("backoffice:liste_adhesions"),
         },
@@ -256,7 +271,8 @@ def _en_retard(limite=6):
 
     Deux sources, dérivables de données déjà là et que personne n'interrogeait :
 
-    - une facture VALIDÉE dont l'échéance est passée. `date_echeance` était
+    - une facture dont l'échéance est passée et qui doit encore quelque chose,
+      avoirs déduits (`factures_impayees`). `date_echeance` était
       saisie et imprimée sur le PDF, jamais comparée à la date du jour ;
     - une réunion CONVOQUÉE dont la date est passée : elle s'est tenue mais
       n'a jamais été basculée en « tenue », donc pas de compte-rendu et pas de
@@ -276,14 +292,9 @@ def _en_retard(limite=6):
             "quand": facture.date_echeance,
             "url": reverse("backoffice:editer_facture", args=[facture.pk]),
         }
-        for facture in Facture.objects.filter(
-            type_piece=Facture.TypePiece.FACTURE,
-            statut=Facture.Statut.VALIDEE,
-            date_echeance__lt=aujourdhui,
-        )
-        .select_related("client")
-        .order_by("date_echeance")[:limite]
-    ]
+        for facture in factures_impayees()
+        if facture.date_echeance and facture.date_echeance < aujourdhui
+    ][:limite]
     retards += [
         {
             "genre": "Réunion",
@@ -1086,6 +1097,17 @@ def creer_recu(request):
     if request.method == "POST":
         form = RecuFiscalForm(request.POST)
         if form.is_valid():
+            # Avant l'aperçu comme avant l'émission : on ne montre pas un Cerfa
+            # que le service refusera. Lui seul relit l'adhésion sous verrou.
+            try:
+                controler_versement(
+                    montant=form.cleaned_data["montant"],
+                    date_versement=form.cleaned_data["date_versement"],
+                    adhesion=adhesion,
+                )
+            except VersementInvalide as exc:
+                form.add_error(None, str(exc))
+        if form.is_valid():
             if request.POST.get("action") == "previsualiser":
                 # Reçu transitoire (non enregistré, sans numéro) pour contrôle.
                 recu = RecuFiscal(**form.cleaned_data, date_emission=timezone.localdate())
@@ -1121,6 +1143,12 @@ def creer_recu(request):
             except RecuDejaEmis as exc:
                 messages.error(request, str(exc))
                 return redirect("backoffice:liste_recus")
+            except VersementInvalide as exc:
+                # L'adhésion a changé entre le contrôle ci-dessus et l'émission.
+                form.add_error(None, str(exc))
+                return render(
+                    request, "backoffice/recu_form.html", {"form": form, "adhesion": adhesion}
+                )
             messages.success(request, f"Reçu fiscal {recu.numero} émis.")
             return redirect("backoffice:liste_recus")
     else:
@@ -1128,6 +1156,30 @@ def creer_recu(request):
         form = RecuFiscalForm(initial=initial)
 
     return render(request, "backoffice/recu_form.html", {"form": form, "adhesion": adhesion})
+
+
+@bureau_requis
+def annuler_recu_vue(request, pk):
+    """Annulation d'un reçu, en deux temps : le motif est demandé, et le geste
+    ne se défait pas. Le reçu reste au registre avec son numéro."""
+    recu = get_object_or_404(RecuFiscal, pk=pk)
+    if recu.est_annule:
+        messages.info(request, f"Le reçu {recu.numero} est déjà annulé : rien n'a changé.")
+        return redirect("backoffice:liste_recus")
+    form = AnnulationRecuForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            annuler_recu(recu, par=request.user, motif=form.cleaned_data["motif"])
+        except RecuNonAnnulable as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(
+                request,
+                f"Reçu {recu.numero} annulé. Il reste au registre ; prévenez "
+                f"{recu.donateur_nom} de ne plus l'utiliser.",
+            )
+        return redirect("backoffice:liste_recus")
+    return render(request, "backoffice/recu_annuler.html", {"form": form, "recu": recu})
 
 
 @bureau_requis
@@ -1146,7 +1198,9 @@ def servir_recu(recu: RecuFiscal):
     L'appelant attrape `RenduPDFIndisponible` : cette fonction ne sait pas où
     revenir. L'espace membre a sa propre vue, filtrée par membre (anti-IDOR)."""
     assurer_pdf_recu(recu)
-    nom = f"recu-{recu.numero}{PurePosixPath(recu.fichier.name).suffix}"
+    # Le PDF archivé ne se réécrit pas : c'est son nom qui dit qu'il est annulé.
+    etat = "-ANNULE" if recu.est_annule else ""
+    nom = f"recu-{recu.numero}{etat}{PurePosixPath(recu.fichier.name).suffix}"
     return reponse_fichier_prive(recu.fichier, nom_telechargement=nom)
 
 
@@ -1211,7 +1265,16 @@ def editer_facture(request, pk):
     légal) : elle est présentée en lecture seule avec le lien de téléchargement."""
     facture = get_object_or_404(Facture, pk=pk)
     if facture.statut != Facture.Statut.BROUILLON:
-        return render(request, "backoffice/facture_detail.html", {"facture": facture})
+        attend_paiement = (
+            facture.statut == Facture.Statut.VALIDEE
+            and facture.type_piece == Facture.TypePiece.FACTURE
+        )
+        reste_du = reste_apres_avoirs(facture) if attend_paiement else None
+        return render(
+            request,
+            "backoffice/facture_detail.html",
+            {"facture": facture, "reste_du": reste_du},
+        )
     return _editer_facture(request, facture=facture)
 
 
@@ -1360,6 +1423,23 @@ def previsualiser_facture(request, pk):
     reponse = HttpResponse(octets, content_type="application/pdf")
     reponse["Content-Disposition"] = 'inline; filename="apercu-facture.pdf"'
     return reponse
+
+
+@bureau_requis
+@require_POST
+def marquer_payee_vue(request, pk):
+    """Le bureau constate le paiement d'une facture validée."""
+    facture = get_object_or_404(Facture, pk=pk)
+    try:
+        change = marquer_payee(facture)
+    except FactureNonPayable as exc:
+        messages.error(request, str(exc))
+    else:
+        if change:
+            messages.success(request, f"Facture {facture.numero} marquée payée.")
+        else:
+            messages.info(request, f"La facture {facture.numero} était déjà marquée payée.")
+    return redirect("backoffice:editer_facture", pk=facture.pk)
 
 
 @bureau_requis
@@ -1951,7 +2031,7 @@ def gouvernance_reunion(request, pk):
             "ordre_du_jour": sujets,
             "blocs_intro": blocs_intro,
             "presences": reunion.presences.select_related("membre").order_by("membre"),
-            "pouvoirs": reunion.pouvoirs.select_related("mandant", "mandataire"),
+            "pouvoirs": pouvoirs_de_la_reunion(reunion),
             "resolutions": resolutions,
             "mandataires_en_exces": mandataires_en_exces(reunion),
             "saisons": Saison.objects.all(),

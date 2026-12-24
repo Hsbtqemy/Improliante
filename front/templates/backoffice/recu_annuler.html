@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Annuler le reçu {{ recu.numero }} — Gestion{% endblock %}
+
+{% block contenu %}
+  <header class="page-tete">
+    <span class="page-tete__eyebrow">Gestion · Finances</span>
+    <h1>Annuler le reçu {{ recu.numero }}</h1>
+    <p class="page-tete__sous">
+      {{ recu.donateur_nom }} · {{ recu.montant|floatformat:2 }} €
+      · émis le {{ recu.date_emission|date:"j F Y" }}
+    </p>
+  </header>
+
+  <p class="carte-projet__meta">
+    Le reçu garde son numéro et reste au registre, marqué « Annulé ». L'annulation ne se
+    défait pas. {% if recu.adhesion_id %}Vous pourrez ensuite émettre un reçu de remplacement
+    depuis l'adhésion.{% endif %} Si le donateur a déjà reçu ce document, prévenez-le.
+  </p>
+
+  <form method="post" class="formulaire" novalidate>
+    {% csrf_token %}
+    {% include "_champ.html" with field=form.motif %}
+    <div class="formulaire__actions">
+      <button type="submit" class="lien-bouton lien-bouton--primaire">Annuler ce reçu</button>
+      <a class="lien-bouton" href="{% url 'backoffice:liste_recus' %}">Revenir au registre</a>
+    </div>
+  </form>
+{% endblock %}

@@ -96,6 +96,7 @@ urlpatterns = [
     path("bureau/projets/<int:pk>/supprimer/", views.supprimer_projet, name="supprimer_projet"),
     path("bureau/recus/", views.liste_recus, name="liste_recus"),
     path("bureau/recus/nouveau/", views.creer_recu, name="creer_recu"),
+    path("bureau/recus/<int:pk>/annuler/", views.annuler_recu_vue, name="annuler_recu"),
     path("bureau/recus/<int:pk>/telecharger/", views.telecharger_recu, name="telecharger_recu"),
     path("bureau/facturation/", views.facturation, name="facturation"),
     path("bureau/factures/", views.liste_factures, name="liste_factures"),
@@ -108,6 +109,7 @@ urlpatterns = [
         name="telecharger_facture",
     ),
     path("bureau/factures/<int:pk>/apercu/", views.previsualiser_facture, name="apercu_facture"),
+    path("bureau/factures/<int:pk>/payee/", views.marquer_payee_vue, name="marquer_payee"),
     path("bureau/factures/<int:pk>/avoir/", views.creer_avoir_vue, name="creer_avoir"),
     path(
         "bureau/factures/<int:pk>/dupliquer/",

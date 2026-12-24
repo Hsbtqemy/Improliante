@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
+import pytest
 from django.contrib.auth.models import Group
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils.timezone import make_aware
@@ -3139,11 +3140,12 @@ def test_le_tableau_de_bord_nomme_les_factures_echues(client, db):
     from apps.facturation.models import Client as ClientFacture
     from apps.facturation.models import Facture
 
-    Facture.objects.create(
+    facture = Facture.objects.create(
         client=ClientFacture.objects.create(nom="Théâtre du Nord"),
         statut=Facture.Statut.VALIDEE,
         date_echeance=timezone.localdate() - timedelta(days=30),
     )
+    LigneFacture.objects.create(facture=facture, designation="X", prix_unitaire_ht=Decimal("50"))
     client.force_login(_staff())
 
     reponse = client.get("/bureau/")
@@ -3345,3 +3347,142 @@ def test_la_fiche_du_bureau_propose_l_apercu(client, db):
     corps = client.get(f"/bureau/membres/{membre.pk}/").content.decode()
 
     assert f"/bureau/membres/{membre.pk}/apercu/" in corps
+
+
+# --- Audit de décembre 2026 : paiement, reçus, porteurs de pouvoir -----------
+
+
+def test_marquer_une_facture_payee_depuis_sa_fiche(client, db):
+    facture = _facture_validee_bo()
+    client.force_login(_staff())
+    url = f"/bureau/factures/{facture.pk}/payee/"
+
+    assert "Marquer payée" in client.get(f"/bureau/factures/{facture.pk}/").content.decode()
+    assert client.get(url).status_code == 405
+    client.post(url)
+
+    facture.refresh_from_db()
+    assert facture.statut == Facture.Statut.PAYEE
+    assert "Marquer payée" not in client.get(f"/bureau/factures/{facture.pk}/").content.decode()
+
+
+def test_une_facture_annulee_par_avoir_quitte_les_retards(client, db):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.facturation.services import creer_avoir, valider_facture
+
+    facture = _facture_validee_bo()
+    Facture.objects.filter(pk=facture.pk).update(
+        date_echeance=timezone.localdate() - timedelta(days=30)
+    )
+    client.force_login(_staff())
+    assert len(client.get("/bureau/").context["en_retard"]) == 1
+
+    valider_facture(creer_avoir(facture))
+
+    assert client.get("/bureau/").context["en_retard"] == []
+
+
+def _adhesion_avec_recu():
+    from datetime import date
+
+    from apps.budget.models import Adhesion, RecuFiscal, Saison
+    from apps.budget.services import emettre_recu
+
+    membre = Membre.objects.create(prenom="Alice", nom="Martin")
+    adhesion = Adhesion.objects.create(
+        membre=membre,
+        saison=Saison.objects.create(nom="2026-2027"),
+        statut=Adhesion.Statut.PAYEE,
+        montant_verse=Decimal("30"),
+    )
+    recu = emettre_recu(
+        type_versement=RecuFiscal.TypeVersement.COTISATION,
+        montant=Decimal("3"),
+        date_versement=date(2026, 9, 1),
+        donateur_nom="Alice Martin",
+        membre=membre,
+        adhesion=adhesion,
+    )
+    return adhesion, recu
+
+
+def test_annuler_un_recu_depuis_le_registre_puis_le_remplacer(client, db):
+    adhesion, recu = _adhesion_avec_recu()
+    client.force_login(_staff())
+    url = f"/bureau/recus/{recu.pk}/annuler/"
+    lien_emission = f"/bureau/recus/nouveau/?adhesion={adhesion.pk}"
+
+    assert url in client.get("/bureau/recus/").content.decode()
+    assert lien_emission not in client.get("/bureau/adhesions/").content.decode()
+    client.post(url, {"motif": ""})  # sans motif : rien ne change
+    recu.refresh_from_db()
+    assert not recu.est_annule
+
+    client.post(url, {"motif": "Montant erroné"})
+
+    recu.refresh_from_db()
+    assert recu.est_annule
+    registre = client.get("/bureau/recus/").content.decode()
+    assert recu.numero in registre
+    assert "Montant erroné" in registre
+    assert url not in registre
+    assert lien_emission in client.get("/bureau/adhesions/").content.decode()
+
+
+def test_annuler_un_recu_est_reserve_au_bureau(client, db):
+    _, recu = _adhesion_avec_recu()
+    client.force_login(Utilisateur.objects.create_user(username="simple", password="x"))
+
+    client.post(f"/bureau/recus/{recu.pk}/annuler/", {"motif": "x"})
+
+    recu.refresh_from_db()
+    assert not recu.est_annule
+
+
+@pytest.mark.parametrize("action", ["emettre", "previsualiser"])
+def test_l_ecran_refuse_un_recu_superieur_au_verse(client, db, action):
+    from apps.budget.models import Adhesion, RecuFiscal, Saison
+
+    adhesion = Adhesion.objects.create(
+        membre=Membre.objects.create(prenom="Alice", nom="Martin"),
+        saison=Saison.objects.create(nom="2026-2027"),
+    )
+    client.force_login(_staff())
+
+    reponse = client.post(
+        "/bureau/recus/nouveau/",
+        {
+            "adhesion": adhesion.pk,
+            "type_versement": "cotisation",
+            "forme": "cheque",
+            "montant": "5000",
+            "date_versement": "2026-09-01",
+            "donateur_nom": "Alice Martin",
+            "action": action,
+        },
+    )
+
+    assert reponse.status_code == 200
+    assert "0,00 € versés" in reponse.content.decode()
+    assert not RecuFiscal.objects.exists()
+
+
+def test_la_fiche_signale_un_pouvoir_sans_porteur_present(client, db):
+    from apps.gouvernance.models import Reunion
+    from apps.gouvernance.services import donner_pouvoir, saisir_presence
+
+    reunion = Reunion.objects.create(
+        titre="AG", type_reunion=Reunion.TypeReunion.AG_ORDINAIRE, statut=Reunion.Statut.TENUE
+    )
+    mandant = Membre.objects.create(prenom="Alice", nom="Martin")
+    porteur = Membre.objects.create(prenom="Bob", nom="Durand")
+    donner_pouvoir(reunion, mandant, porteur, par_le_bureau=True)
+    client.force_login(_staff())
+    url = f"/bureau/gouvernance/reunion/{reunion.pk}/"
+
+    assert "ne compte pas au quorum" in client.get(url).content.decode()
+    saisir_presence(reunion, porteur, statut="present", peut_voter=True)
+    assert "ne compte pas au quorum" not in client.get(url).content.decode()

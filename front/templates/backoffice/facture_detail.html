@@ -42,6 +42,9 @@
 
   <p class="formulaire__actions" style="justify-content: flex-end">
     <span class="total-encadre">Total TTC&nbsp;: {{ facture.total_ttc|floatformat:2 }} €</span>
+    {% if reste_du is not None and reste_du != facture.total_ttc %}
+      <span class="total-encadre">Reste dû, avoirs déduits&nbsp;: {{ reste_du|floatformat:2 }} €</span>
+    {% endif %}
   </p>
 
   {% if facture.type_piece != "avoir" and facture.avoirs.all %}
@@ -62,6 +65,19 @@
     {% endif %}
     <a class="lien-bouton" href="{% url 'backoffice:facturation' %}?onglet=factures">Retour à la liste</a>
   </p>
+
+  {% if reste_du %}
+    <section aria-labelledby="titre-paiement">
+      <h2 id="titre-paiement">Paiement</h2>
+      <p class="carte-projet__meta">
+        Le paiement est arrivé ? La facture sort alors des sommes en attente.
+      </p>
+      <form method="post" action="{% url 'backoffice:marquer_payee' pk=facture.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="lien-bouton">Marquer payée</button>
+      </form>
+    </section>
+  {% endif %}
 
   {% comment %}
     Ni duplication ni avoir sur un avoir : il annule UNE facture, et une copie

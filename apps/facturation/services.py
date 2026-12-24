@@ -63,6 +63,10 @@ class FactureNonAvoirable(Exception):
     """Levée quand on tente de créer un avoir sur une pièce qui ne le permet pas."""
 
 
+class FactureNonPayable(Exception):
+    """Levée quand on tente de marquer payée une pièce qui n'attend pas de paiement."""
+
+
 class AvoirNonDuplicable(Exception):
     """Levée quand on tente de dupliquer un avoir : la copie n'aurait pas d'origine."""
 
@@ -82,6 +86,8 @@ def valider_facture(facture: Facture, *, date_emission: date | None = None) -> F
     - Numéro au format ``F{annee}-{séquence:04d}`` (série annuelle continue).
     - Le PDF est rendu dès le commit : la pièce est figée telle qu'émise, pas
       telle que seraient le client ou l'association au premier téléchargement.
+    - Un avoir qui solde sa facture la fait passer « Annulée » : elle n'attend
+      plus de paiement.
 
     L'état contrôlé est celui RELU SOUS VERROU, jamais celui de l'instance
     reçue : deux requêtes parties du même brouillon passaient sinon toutes deux
@@ -126,6 +132,8 @@ def valider_facture(facture: Facture, *, date_emission: date | None = None) -> F
     courante.save(update_fields=champs)
     for champ in champs:
         setattr(facture, champ, getattr(courante, champ))
+    if courante.type_piece == Facture.TypePiece.AVOIR:
+        _annuler_si_soldee(courante.avoir_de_id)
 
     # Après le commit, pas dedans : un rendu raté n'annule pas un numéro
     # légalement attribué (`robust` journalise au lieu de lever).
@@ -133,10 +141,64 @@ def valider_facture(facture: Facture, *, date_emission: date | None = None) -> F
     return facture
 
 
-def _reste_a_annuler(facture: Facture) -> Decimal:
-    """TTC de la facture, diminué de ses avoirs déjà ÉMIS (montants négatifs)."""
-    emis = facture.avoirs.exclude(numero=None).prefetch_related("lignes")
+def reste_apres_avoirs(facture: Facture) -> Decimal:
+    """TTC de la facture, diminué de ses avoirs déjà ÉMIS (montants négatifs).
+
+    C'est ce qui reste à annuler et, tant que la facture n'est pas payée, ce que
+    le client doit encore. Le tri se fait en Python pour profiter d'un
+    `prefetch_related("avoirs__lignes")` quand on parcourt une liste."""
+    emis = (avoir for avoir in facture.avoirs.all() if avoir.numero)
     return facture.total_ttc + sum((avoir.total_ttc for avoir in emis), Decimal("0.00"))
+
+
+def factures_impayees() -> list[Facture]:
+    """Les factures qui attendent VRAIMENT un paiement, `reste_du` posé sur chacune.
+
+    Le statut « Validée » ne suffit pas à le dire : une facture entièrement
+    annulée par ses avoirs ne doit plus rien, et un avoir partiel réduit la somme
+    due. Le hub Finances et le tableau de bord lisent tous deux cette fonction."""
+    validees = (
+        Facture.objects.filter(type_piece=Facture.TypePiece.FACTURE, statut=Facture.Statut.VALIDEE)
+        .select_related("client")
+        .prefetch_related("lignes", "avoirs__lignes")
+        .order_by("date_echeance", "id")
+    )
+    impayees = []
+    for facture in validees:
+        facture.reste_du = reste_apres_avoirs(facture)
+        if facture.reste_du > 0:
+            impayees.append(facture)
+    return impayees
+
+
+def _annuler_si_soldee(facture_pk: int) -> None:
+    """Passe « Annulée » une facture impayée dont les avoirs couvrent tout le montant.
+
+    Une facture déjà PAYÉE garde son statut : l'avoir la rembourse, il n'efface
+    pas le paiement reçu."""
+    origine = Facture.objects.select_for_update().get(pk=facture_pk)
+    if origine.statut == Facture.Statut.VALIDEE and reste_apres_avoirs(origine) <= 0:
+        origine.statut = Facture.Statut.ANNULEE
+        origine.save(update_fields=["statut"])
+
+
+@transaction.atomic
+def marquer_payee(facture: Facture) -> bool:
+    """Marque payée une facture validée. Retourne False si elle l'était déjà.
+
+    Lève `FactureNonPayable` pour un brouillon, un avoir ou une facture annulée.
+    Le numéro, les montants et le PDF ne bougent pas : seul le suivi change."""
+    courante = Facture.objects.select_for_update().get(pk=facture.pk)
+    if courante.type_piece == Facture.TypePiece.AVOIR:
+        raise FactureNonPayable("Un avoir ne se marque pas payé.")
+    if courante.statut == Facture.Statut.PAYEE:
+        return False
+    if courante.statut != Facture.Statut.VALIDEE or reste_apres_avoirs(courante) <= 0:
+        raise FactureNonPayable(f"La facture {courante} n'attend pas de paiement.")
+    courante.statut = Facture.Statut.PAYEE
+    courante.save(update_fields=["statut"])
+    facture.statut = courante.statut
+    return True
 
 
 def _verifier_reste_a_annuler(avoir: Facture) -> None:
@@ -145,7 +207,7 @@ def _verifier_reste_a_annuler(avoir: Facture) -> None:
     La facture d'origine est verrouillée : deux avoirs validés au même instant
     se comptent l'un l'autre au lieu de passer chacun sur l'ancien reste."""
     origine = Facture.objects.select_for_update().get(pk=avoir.avoir_de_id)
-    reste = _reste_a_annuler(origine)
+    reste = reste_apres_avoirs(origine)
     if -avoir.total_ttc > reste:
         raise AvoirExcessif(
             f"Cet avoir annulerait {_euros(-avoir.total_ttc)} TTC, alors qu'il ne reste "
@@ -197,7 +259,7 @@ def creer_avoir(facture: Facture) -> Facture:
             f"Un avoir est déjà en préparation pour cette facture ({en_preparation}) : "
             "validez-le ou supprimez-le d'abord."
         )
-    if _reste_a_annuler(facture) <= 0:
+    if reste_apres_avoirs(facture) <= 0:
         raise FactureNonAvoirable(
             f"La facture {facture} est déjà entièrement annulée par ses avoirs."
         )
@@ -463,15 +525,14 @@ def resume_facturation() -> dict:
     """Chiffres clés de la facturation pour le hub Finances.
 
     Les compteurs sont calculés en base ; le montant « en attente de paiement »
-    est sommé en Python sur les seules factures validées (`total_ttc` dérive des
-    lignes, préchargées ici)."""
+    est le reste dû, avoirs émis déduits (`factures_impayees`)."""
     factures = Facture.objects.filter(type_piece=Facture.TypePiece.FACTURE)
-    en_attente = list(factures.filter(statut=Facture.Statut.VALIDEE).prefetch_related("lignes"))
+    en_attente = factures_impayees()
     return {
         "factures_a_valider": factures.filter(statut=Facture.Statut.BROUILLON).count(),
         "factures_payees": factures.filter(statut=Facture.Statut.PAYEE).count(),
         "en_attente_nb": len(en_attente),
-        "en_attente_montant": sum((f.total_ttc for f in en_attente), Decimal("0.00")),
+        "en_attente_montant": sum((f.reste_du for f in en_attente), Decimal("0.00")),
         "devis_a_suivre": Devis.objects.filter(
             statut__in=[Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE]
         ).count(),

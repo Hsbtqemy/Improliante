@@ -23,12 +23,17 @@ from apps.budget.models import (
 )
 from apps.budget.services import (
     AdhesionAvecRecu,
+    RecuDejaEmis,
+    RecuNonAnnulable,
+    VersementInvalide,
+    annuler_recu,
     assurer_pdf_recu,
     bilan_par_categorie,
     classeur_bilan,
     donnees_depuis_adhesion,
     emettre_recu,
     pdf_de_recu,
+    resume_cotisations,
     supprimer_adhesion,
     tresorerie,
 )
@@ -94,7 +99,7 @@ def test_une_adhesion_dont_un_recu_est_issu_ne_se_supprime_pas(db):
     """`RecuFiscalAdmin` refuse déjà qu'on touche aux rattachements d'un reçu ;
     la suppression de l'adhésion le faisait par l'autre bout."""
     adhesion = _adhesion_payee()
-    recu = _emettre(adhesion=adhesion, membre=adhesion.membre)
+    recu = _emettre(adhesion=adhesion, membre=adhesion.membre, montant=Decimal("30.00"))
 
     with pytest.raises(AdhesionAvecRecu) as refus:
         supprimer_adhesion(adhesion)
@@ -141,7 +146,7 @@ def test_admin_une_adhesion_avec_recu_ne_se_supprime_pas(db, rf):
 
     assert modele.has_delete_permission(requete, adhesion) is True
 
-    _emettre(adhesion=adhesion, membre=adhesion.membre)
+    _emettre(adhesion=adhesion, membre=adhesion.membre, montant=Decimal("30.00"))
 
     assert modele.has_delete_permission(requete, adhesion) is False
 
@@ -360,9 +365,9 @@ def test_un_second_recu_pour_la_meme_adhesion_est_refuse_par_le_service(db):
         membre=membre, saison=saison, statut=Adhesion.Statut.PAYEE, montant_verse=Decimal("40")
     )
 
-    _emettre(adhesion=adhesion, membre=membre)
+    _emettre(adhesion=adhesion, membre=membre, montant=Decimal("30.00"))
     with pytest.raises(RecuDejaEmis):
-        _emettre(adhesion=adhesion, membre=membre)
+        _emettre(adhesion=adhesion, membre=membre, montant=Decimal("30.00"))
 
     assert RecuFiscal.objects.filter(adhesion=adhesion).count() == 1
 
@@ -849,3 +854,71 @@ def test_la_numerotation_des_recus_tient_sous_emissions_simultanees():
     numeros = sorted(RecuFiscal.objects.values_list("numero", flat=True))
     attendus = [f"R2026-{i:04d}" for i in range(1, NB_EMISSIONS_SIMULTANEES + 1)]
     assert numeros == attendus, "numérotation des reçus trouée ou dupliquée"
+
+
+# --- Contrôle du versement et annulation d'un reçu (audit de décembre 2026) --
+
+
+@pytest.mark.parametrize(
+    ("verse", "extra"),
+    [
+        ("0.00", {"montant": Decimal("5000.00")}),  # le cas de l'audit
+        ("30.00", {"montant": Decimal("30.01")}),
+        ("30.00", {"montant": Decimal("30.00"), "date_versement": date(2099, 1, 1)}),
+        ("30.00", {"montant": Decimal("0.00")}),
+    ],
+)
+def test_un_recu_sans_versement_correspondant_est_refuse(db, verse, extra):
+    adhesion = _adhesion_payee(verse)
+
+    with pytest.raises(VersementInvalide):
+        _emettre(adhesion=adhesion, **extra)
+
+    assert not RecuFiscal.objects.exists()
+    # Le refus tombe avant la numérotation : le suivant prend bien le n° 1.
+    assert _emettre(date_emission=date(2026, 5, 1)).numero == "R2026-0001"
+
+
+def test_le_montant_verse_se_lit_en_base_et_non_sur_l_objet_en_main(db):
+    adhesion = _adhesion_payee("30.00")
+    Adhesion.objects.filter(pk=adhesion.pk).update(montant_verse=0)
+
+    with pytest.raises(VersementInvalide):
+        _emettre(adhesion=adhesion, montant=Decimal("30.00"))
+
+
+def test_annuler_un_recu_garde_la_piece_et_permet_un_remplacement(db):
+    adhesion = _adhesion_payee("30.00")
+    jour = {"date_emission": date(2026, 5, 1)}
+    errone = _emettre(adhesion=adhesion, montant=Decimal("3.00"), **jour)
+    auteur = Utilisateur.objects.create_user(username="tresorier", password="x")
+
+    annuler_recu(errone, par=auteur, motif="  Montant erroné ")
+
+    errone.refresh_from_db()
+    assert (errone.numero, errone.montant) == ("R2026-0001", Decimal("3.00"))
+    assert (errone.annule_par, errone.motif_annulation) == (auteur, "Montant erroné")
+    assert errone.est_annule
+
+    remplacant = _emettre(adhesion=adhesion, montant=Decimal("30.00"), **jour)
+    assert remplacant.numero == "R2026-0002"  # jamais le numéro annulé
+    with pytest.raises(RecuDejaEmis):
+        _emettre(adhesion=adhesion, montant=Decimal("30.00"), **jour)
+    # L'annulé reste rattaché : l'adhésion ne se supprime toujours pas.
+    assert adhesion.recus_fiscaux.count() == 2
+    # Le hub Finances ne compte que le reçu en vigueur.
+    chiffres = resume_cotisations(adhesion.saison)
+    assert (chiffres["recus_nb"], chiffres["recus_montant"]) == (1, Decimal("30.00"))
+
+
+def test_une_annulation_exige_un_motif_et_ne_se_rejoue_pas(db):
+    recu = _emettre()
+
+    with pytest.raises(RecuNonAnnulable):
+        annuler_recu(recu, par=None, motif="   ")
+    annuler_recu(recu, par=None, motif="Doublon")
+    with pytest.raises(RecuNonAnnulable):
+        annuler_recu(recu, par=None, motif="Autre motif")
+
+    recu.refresh_from_db()
+    assert recu.motif_annulation == "Doublon"

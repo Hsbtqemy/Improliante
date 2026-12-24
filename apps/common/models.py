@@ -1,8 +1,9 @@
-"""Modèles abstraits partagés entre domaines (aucune table propre).
+"""Modèles partagés entre domaines : deux abstraits, et une table technique.
 
 - `Horodatage` : dates de création / modification automatiques.
 - `Moderation` : cycle de modération `brouillon → proposé → publié / refusé`
   avec traçabilité `cree_par` / `valide_par` et date de publication.
+- `CompteurDebit` : compteurs de la limite d'envois (cf. `debit.py`).
 
 Le cycle de modération est le même pour l'agenda, les spectacles et la
 gouvernance (cf. CLAUDE.md règle 7 : « même logique réutilisée partout »).
@@ -77,3 +78,21 @@ class Moderation(models.Model):
     def est_publie(self) -> bool:
         """Vrai si la fiche est au statut « publié »."""
         return self.statut_moderation == self.StatutModeration.PUBLIE
+
+
+class CompteurDebit(models.Model):
+    """Nombre d'envois d'une même origine dans la fenêtre en cours.
+
+    Lu et écrit par `apps/common/debit.py` seulement. `expire_le` est fixé au
+    premier envoi : c'est ce qui fait tenir la fenêtre jusqu'à son terme."""
+
+    empreinte = models.CharField(max_length=64, unique=True)
+    nombre = models.PositiveIntegerField(default=0)
+    expire_le = models.DateTimeField("fin de la fenêtre", db_index=True)
+
+    class Meta:
+        verbose_name = "compteur de débit"
+        verbose_name_plural = "compteurs de débit"
+
+    def __str__(self) -> str:
+        return f"{self.empreinte[:12]}… → {self.nombre}"

@@ -309,30 +309,26 @@ def test_deux_cles_ne_se_partagent_pas_leur_compteur(db):
 
 
 def test_le_compteur_ne_stocke_pas_la_cle_en_clair(db):
-    """La clé porte une adresse électronique ; le cache est une table de la base.
+    """La clé porte une adresse électronique, et le compteur est une ligne en base.
 
     La conserver en clair serait la conserver quand même, sous un autre nom —
     alors qu'on n'a jamais demandé à la garder.
     """
-    from django.db import connection
-
     from apps.common.debit import tentative_de_trop
+    from apps.common.models import CompteurDebit
 
     tentative_de_trop("motdepasse-adresse:camille@example.org", limite=9, fenetre=60)
-    with connection.cursor() as curseur:
-        curseur.execute("SELECT cache_key FROM cache_partage")
-        cles = " ".join(ligne[0] for ligne in curseur.fetchall())
+    cles = " ".join(CompteurDebit.objects.values_list("empreinte", flat=True))
     assert "camille@example.org" not in cles
     assert cles, "aucune entrée écrite : le contrôle ne regarde rien"
 
 
 def test_un_afflux_de_cles_distinctes_n_efface_pas_les_compteurs(db):
-    """Le cache de base EXPULSE au-delà de `MAX_ENTRIES` — et il choisit par
-    ORDRE DE CLÉ, pas par ancienneté.
+    """Un cache de base EXPULSE au-delà de `MAX_ENTRIES`, par ORDRE DE CLÉ.
 
-    Nos clés étant des empreintes, l'expulsion est arbitraire. Au défaut de
-    Django (300), un afflux de 500 clés distinctes remettait 25 compteurs sur
-    40 à zéro, sans bruit. Or l'une des clés porte l'adresse visée par « mot de
+    Les compteurs y ont vécu : au défaut de Django (300), un afflux de 500 clés
+    distinctes en remettait 25 sur 40 à zéro, sans bruit. Leur table à eux
+    n'efface que des compteurs périmés. Or l'une des clés porte l'adresse visée par « mot de
     passe oublié », que le demandeur choisit librement : inonder devenait un
     moyen d'effacer les limites des autres.
 
@@ -351,8 +347,84 @@ def test_un_afflux_de_cles_distinctes_n_efface_pas_les_compteurs(db):
     survivants = [t for t in temoins if tentative_de_trop(t, limite=1, fenetre=3600)]
     assert len(survivants) == len(temoins), (
         f"{len(temoins) - len(survivants)} compteur(s) effacé(s) par l'afflux : "
-        "la limite se contourne en inondant le cache"
+        "la limite se contourne en inondant la table"
     )
+
+
+def test_la_fenetre_tient_jusqu_a_son_terme_et_pas_au_dela(db, monkeypatch):
+    """L'horloge AVANCE : c'est ce que les autres contrôles ne faisaient pas.
+
+    Le compteur vivait dans un cache dont `incr` réécrit l'échéance avec la
+    durée par défaut : une limite annoncée pour une heure tombait 300 secondes
+    après le dernier envoi compté."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.common.debit import tentative_de_trop
+
+    depart = timezone.now()
+
+    def essai(secondes):
+        monkeypatch.setattr(
+            "apps.common.debit.timezone.now", lambda: depart + timedelta(seconds=secondes)
+        )
+        return tentative_de_trop("horloge", limite=2, fenetre=3600)
+
+    assert [essai(0), essai(10), essai(20)] == [False, False, True]
+    assert essai(20 + 301) is True  # l'ancien compteur était déjà oublié
+    assert essai(3599) is True  # et un refus ne prolonge pas la fenêtre…
+    assert essai(3600) is False  # …qui se rouvre une heure après le PREMIER envoi
+
+
+def test_les_compteurs_perimes_sont_purges(db, monkeypatch):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.common.debit import tentative_de_trop
+    from apps.common.models import CompteurDebit
+
+    tentative_de_trop("ancien", limite=9, fenetre=60)
+    demain = timezone.now() + timedelta(days=1, minutes=2)
+    monkeypatch.setattr("apps.common.debit.timezone.now", lambda: demain)
+    tentative_de_trop("neuf", limite=9, fenetre=60)
+
+    assert CompteurDebit.objects.count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_des_envois_simultanes_ne_passent_pas_la_limite():
+    """Douze envois au même instant pour une limite de cinq : cinq passent."""
+    import threading
+
+    from django.db import connection
+
+    from apps.common.debit import tentative_de_trop
+
+    if connection.vendor != "postgresql":
+        pytest.skip("select_for_update est un no-op sur SQLite. Relancer avec TEST_POSTGRES=1.")
+
+    barriere = threading.Barrier(12)
+    refus, erreurs = [], []
+
+    def envoyer():
+        try:
+            barriere.wait(timeout=10)
+            refus.append(tentative_de_trop("rafale", limite=5, fenetre=3600))
+        except Exception as exc:  # noqa: BLE001 — rapporté par l'assertion
+            erreurs.append(exc)
+        finally:
+            connection.close()
+
+    fils = [threading.Thread(target=envoyer) for _ in range(12)]
+    for fil in fils:
+        fil.start()
+    for fil in fils:
+        fil.join(timeout=30)
+
+    assert erreurs == []
+    assert (refus.count(False), refus.count(True)) == (5, 7)
 
 
 def test_reponse_fichier_prive_sert_le_contenu_en_dev(db):

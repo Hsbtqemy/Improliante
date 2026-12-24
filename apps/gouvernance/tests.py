@@ -89,6 +89,7 @@ def test_quorum_atteint(params, make_membre):
     membres = [make_membre() for _ in range(4)]
     _presence(reunion, membres[0], Presence.Statut.PRESENT)
     _presence(reunion, membres[1], Presence.Statut.REPRESENTE)
+    Pouvoir.objects.create(reunion=reunion, mandant=membres[1], mandataire=membres[0])
     _presence(reunion, membres[2], Presence.Statut.ABSENT)
     _presence(reunion, membres[3], Presence.Statut.EXCUSE)
 
@@ -96,6 +97,72 @@ def test_quorum_atteint(params, make_membre):
     assert resultat.electorat == 4
     assert resultat.presents_representes == 2
     assert resultat.atteint is True  # 2/4 = 0.5 >= 0.5
+
+
+def test_un_pouvoir_dont_le_porteur_se_decommande_ne_compte_plus(params, make_membre):
+    """Le cas de l'audit : A donne pouvoir à B, B se déclare absent. Le quorum
+    affichait 1 sur 3 et se disait atteint, alors que personne ne venait."""
+    reunion = _reunion_convoquee()
+    a, b, c = (make_membre() for _ in range(3))
+    for membre in (a, b, c):
+        _presence(reunion, membre, Presence.Statut.ABSENT)
+    donner_pouvoir(reunion, a, b)
+
+    enregistrer_presence_membre(reunion, b, Presence.Statut.PRESENT)
+    assert calcul_quorum(reunion).presents_representes == 2
+
+    enregistrer_presence_membre(reunion, b, Presence.Statut.ABSENT)
+    quorum = calcul_quorum(reunion)
+    assert (quorum.presents_representes, quorum.atteint) == (0, False)
+    assert quorum.representes_sans_porteur == 1
+
+
+def test_deux_pouvoirs_croises_ne_comptent_ni_l_un_ni_l_autre(params, make_membre):
+    reunion = _reunion_convoquee()
+    a, b = make_membre(), make_membre()
+    donner_pouvoir(reunion, a, b)
+    donner_pouvoir(reunion, b, a)
+    reunion.presences.update(peut_voter=True)
+
+    assert calcul_quorum(reunion).presents_representes == 0
+
+
+def test_un_represente_sans_pouvoir_ne_compte_pas(params, make_membre):
+    reunion = _reunion()
+    _presence(reunion, make_membre(), Presence.Statut.REPRESENTE)
+    _presence(reunion, make_membre(), Presence.Statut.PRESENT)
+
+    assert calcul_quorum(reunion).presents_representes == 1
+
+
+def test_la_regle_du_porteur_present_est_parametrable(params, make_membre):
+    params.pouvoir_exige_porteur_present = False
+    params.save()
+    reunion = _reunion_convoquee()
+    a, b = make_membre(), make_membre()
+    donner_pouvoir(reunion, a, b)
+    reunion.presences.update(peut_voter=True)
+
+    quorum = calcul_quorum(reunion)
+    assert (quorum.presents_representes, quorum.representes_sans_porteur) == (1, 0)
+
+
+def test_la_regle_du_porteur_present_ne_reecrit_pas_une_seance_deja_close(params, make_membre):
+    """Close avant cette règle, donc figée sans elle : son quorum ne bouge pas.
+    Close après, elle garde la règle même si le paramètre change ensuite."""
+    reunion = _reunion_close()
+    _presence(reunion, make_membre(), Presence.Statut.REPRESENTE)
+    figer_les_regles(reunion)
+    assert calcul_quorum(reunion).presents_representes == 0
+    params.pouvoir_exige_porteur_present = False
+    params.save()
+    assert calcul_quorum(reunion).presents_representes == 0
+
+    del reunion.regles_figees["pouvoir_exige_porteur_present"]
+    reunion.save()
+    params.pouvoir_exige_porteur_present = True
+    params.save()
+    assert calcul_quorum(reunion).presents_representes == 1
 
 
 def test_quorum_non_atteint(params, make_membre):

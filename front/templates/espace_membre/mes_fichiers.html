@@ -80,13 +80,18 @@
                         <svg class="ico" aria-hidden="true"><use href="#ico-recu"></use></svg>
                         Reçu {{ recu.numero }}
                       </span>
+                      {% if recu.est_annule %}<span class="badge badge--annulee">Annulé</span>{% endif %}
                     </td>
                     <td>{{ recu.get_type_versement_display }}</td>
                     <td>{{ recu.montant|floatformat:2 }} €</td>
                     <td class="ged-doc__modif">{{ recu.date_versement|date:"d/m/Y" }}</td>
                     <td>
                       <div class="ged-doc__actions">
-                        <a class="lien-bouton" href="{% url 'espace_membre:telecharger_recu' pk=recu.pk %}">Télécharger</a>
+                        {% if recu.est_annule %}
+                          Ne plus utiliser ce reçu
+                        {% else %}
+                          <a class="lien-bouton" href="{% url 'espace_membre:telecharger_recu' pk=recu.pk %}">Télécharger</a>
+                        {% endif %}
                       </div>
                     </td>
                   </tr>
