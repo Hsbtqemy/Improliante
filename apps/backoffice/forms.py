@@ -595,10 +595,18 @@ class MembreForm(forms.ModelForm):
         model = Membre
         fields = ["prenom", "nom", "email", "telephone", "role_public"]
 
-    def __init__(self, *args, edition=False, **kwargs):
+    def __init__(self, *args, edition=False, email_reserve=False, **kwargs):
         super().__init__(*args, **kwargs)
         if edition:
             self.fields.pop("ouvrir_acces")
+        if email_reserve:
+            # `disabled` : Django ignore aussi une valeur envoyée malgré tout.
+            self.fields["email"].disabled = True
+            self.fields[
+                "email"
+            ].help_text = (
+                "Ce compte administre le site : seul un superutilisateur peut changer son e-mail."
+            )
 
     def clean_email(self) -> str:
         # L'e-mail sert d'identifiant de connexion : on le canonise en minuscules.

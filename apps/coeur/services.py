@@ -14,13 +14,17 @@ recopie le second sur le premier, d'un seul coup et sous verrou.
 
 from __future__ import annotations
 
+import logging
 import re
 from pathlib import PurePosixPath
 from urllib.parse import parse_qs, urlparse
 
+from django.conf import settings
 from django.contrib.auth.tokens import default_token_generator
 from django.core.files.base import ContentFile
+from django.core.mail import send_mail
 from django.db import transaction
+from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
@@ -33,6 +37,8 @@ from .models import (
     Utilisateur,
     champs_images_artiste,
 )
+
+logger = logging.getLogger(__name__)
 
 # Taille de la vedette (accordéon) sur la page association. L'accordéon ne scale
 # pas au-delà de ~6-8 panneaux : on borne volontairement.
@@ -147,8 +153,21 @@ def ouvrir_compte(membre: Membre) -> tuple[str, str]:
     return jeton_activation(user)
 
 
-def synchroniser_compte(membre: Membre) -> None:
+def email_reserve(membre: Membre, par) -> bool:
+    """Vrai si `par` ne peut pas changer l'e-mail de cette fiche.
+
+    L'e-mail du compte reçoit le lien « mot de passe oublié » : le changer, c'est
+    pouvoir prendre le compte. Le bureau est indivisible, mais un superutilisateur
+    a plus de droits que lui — seul un autre superutilisateur y touche."""
+    return membre.a_un_compte and membre.user.is_superuser and not par.is_superuser
+
+
+def synchroniser_compte(membre: Membre, *, par) -> None:
     """Recopie l'identité de la fiche vers le compte lié, s'il existe.
+
+    `par` est la personne qui enregistre la fiche (cf. `email_reserve`). Quand
+    l'e-mail du compte change, l'ANCIENNE adresse est prévenue : c'est la seule
+    que lise encore son titulaire si le changement n'est pas de lui.
 
     L'identifiant de connexion (`username`) n'est **pas** modifié : il reste
     stable même si l'e-mail de la fiche change (on ne casse pas la connexion)."""
@@ -157,8 +176,31 @@ def synchroniser_compte(membre: Membre) -> None:
     user = membre.user
     user.first_name = membre.prenom
     user.last_name = membre.nom
-    user.email = membre.email
+    ancien_email = user.email
+    if not email_reserve(membre, par):
+        user.email = membre.email
     user.save(update_fields=["first_name", "last_name", "email"])
+    if ancien_email and ancien_email.lower() != user.email.lower():
+        _prevenir_ancienne_adresse(user, ancien_email)
+
+
+def _prevenir_ancienne_adresse(user: Utilisateur, ancien_email: str) -> None:
+    """Annonce à l'ancienne adresse que l'e-mail du compte a changé.
+
+    Un envoi raté ne défait pas la saisie du bureau : il se lit dans le journal."""
+    corps = render_to_string(
+        "espace_membre/courriel/email_change.txt",
+        {"prenom": user.first_name, "contact": settings.CONTACT_EMAIL},
+    )
+    try:
+        send_mail(
+            "L'e-mail de votre compte a changé — L'Improliante",
+            corps,
+            settings.DEFAULT_FROM_EMAIL,
+            [ancien_email],
+        )
+    except OSError:  # SMTPException en hérite, comme les pannes de réseau
+        logger.exception("Ancienne adresse du compte #%s non prévenue", user.pk)
 
 
 @transaction.atomic

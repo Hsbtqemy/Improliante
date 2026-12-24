@@ -81,7 +81,7 @@
     <select id="categorie" name="categorie">
       <option value="">Toutes</option>
       {% for c in categories %}
-        <option value="{{ c.pk }}" {% if categorie_courante == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.nom }}</option>
+        <option value="{{ c.pk }}" {% if categorie_courante == c.pk %}selected{% endif %}>{{ c.nom }}</option>
       {% endfor %}
     </select>
     <button type="submit" class="lien-bouton">Filtrer</button>

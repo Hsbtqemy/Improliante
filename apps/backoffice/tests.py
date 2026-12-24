@@ -2570,7 +2570,7 @@ def test_le_bureau_regle_la_jauge_d_un_evenement(client, db):
 def test_le_bureau_voit_qui_s_est_inscrit(client, db):
     evenement = Evenement.objects.create(
         titre="Représentation",
-        date_debut=make_aware(datetime(2026, 11, 1, 20, 0)),
+        date_debut=make_aware(datetime(2099, 11, 1, 20, 0)),
         places_max=20,
         statut_moderation=Evenement.StatutModeration.PUBLIE,
     )
@@ -2586,7 +2586,7 @@ def test_le_bureau_voit_qui_s_est_inscrit(client, db):
 def test_la_feuille_des_inscrits_est_reservee_au_bureau(client, db):
     evenement = Evenement.objects.create(
         titre="Représentation",
-        date_debut=make_aware(datetime(2026, 11, 1, 20, 0)),
+        date_debut=make_aware(datetime(2099, 11, 1, 20, 0)),
         places_max=20,
     )
     reponse = client.get(f"/bureau/evenements/{evenement.pk}/inscriptions/")
@@ -3622,3 +3622,98 @@ def test_annuler_un_brouillon_n_emet_rien(client, db):
 def test_les_nouveaux_ecrans_sont_reserves_au_bureau(client, db, url):
     client.force_login(_membre("simple"))
     assert client.get(url).status_code in (302, 403)
+
+
+# --- Audit de décembre 2026 --------------------------------------------------
+
+
+def _fiche_superutilisateur():
+    chef = Utilisateur.objects.create_superuser("chef", "chef@example.org", "x")
+    return Membre.objects.create(
+        user=chef, prenom="Ada", nom="Chef", email="fiche@example.org", telephone="01"
+    )
+
+
+def _saisie_fiche(**extra):
+    return {"prenom": "Ada", "nom": "Chef", "email": "pirate@example.org"} | extra
+
+
+def test_le_bureau_ne_prend_pas_la_main_sur_un_superutilisateur(client, db, mailoutbox):
+    """Changer l'e-mail, c'était recevoir son lien « mot de passe oublié »."""
+    membre = _fiche_superutilisateur()
+    client.force_login(_staff())
+    adresse = f"/bureau/membres/{membre.pk}/"
+    assert "superutilisateur" in client.get(adresse).content.decode()
+
+    assert client.post(adresse, _saisie_fiche(telephone="02")).status_code == 302
+
+    membre.refresh_from_db()
+    membre.user.refresh_from_db()
+    assert membre.telephone == "02"  # le reste de la fiche se modifie toujours
+    assert membre.email == "fiche@example.org"
+    # Ni la valeur forgée, ni celle de la fiche, qui différait déjà du compte.
+    assert membre.user.email == "chef@example.org"
+    assert mailoutbox == []
+
+
+def test_un_superutilisateur_change_l_e_mail_d_un_autre(client, db, mailoutbox):
+    membre = _fiche_superutilisateur()
+    client.force_login(Utilisateur.objects.create_superuser("chef2", "c2@example.org", "x"))
+    client.post(f"/bureau/membres/{membre.pk}/", _saisie_fiche(email="neuf@example.org"))
+    membre.user.refresh_from_db()
+    assert membre.user.email == "neuf@example.org"
+    assert [m.to for m in mailoutbox] == [["chef@example.org"]]
+
+
+def test_changer_l_e_mail_d_un_membre_previent_l_ancienne_adresse(client, db, mailoutbox):
+    user = Utilisateur.objects.create_user("zoe", "zoe@example.org", "x")
+    membre = Membre.objects.create(user=user, prenom="Zoé", nom="B", email="zoe@example.org")
+    client.force_login(_staff())
+    adresse = f"/bureau/membres/{membre.pk}/"
+
+    client.post(adresse, _saisie_fiche(prenom="Zoé", email="zoe@example.org"))
+    assert mailoutbox == []  # rien n'a changé, rien ne part
+
+    client.post(adresse, _saisie_fiche(prenom="Zoé", email="zoe2@example.org"))
+    (courriel,) = mailoutbox
+    assert courriel.to == ["zoe@example.org"]
+    assert "zoe2" not in courriel.body  # la nouvelle adresse ne se révèle pas
+
+
+def test_des_identifiants_forges_ne_font_pas_tomber_les_pages(client, db):
+    """`"²".isdigit()` est vrai, et `int("²")` lève : erreur 500."""
+    _activer("module_budget", "module_recus")
+    client.force_login(_staff())
+    for valeur in ("abc", "²", ""):
+        assert client.post("/bureau/messages/", {"message": valeur}).status_code == 404
+        for page in ("budget/", "budget/bilan/", "recus/nouveau/"):
+            url = f"/bureau/{page}?saison={valeur}&categorie={valeur}&adhesion={valeur}"
+            assert client.get(url).status_code == 200, url
+
+
+def test_des_voix_sans_votant_levent_un_avertissement(client, db):
+    reunion = _reunion()
+    for nom in ("alice", "bob"):
+        Presence.objects.create(
+            reunion=reunion,
+            membre=_membre(nom).membre,
+            statut=Presence.Statut.PRESENT,
+            peut_voter=True,
+        )
+    client.force_login(_staff())
+
+    def voter(pour):
+        donnees = {
+            "intitule": f"Vote {pour}",
+            "type_majorite": Resolution.TypeMajorite.SIMPLE,
+            "nombre_pour": pour,
+            "nombre_contre": 0,
+            "nombre_abstention": 0,
+            "ordre": 0,
+        }
+        url = f"/bureau/gouvernance/reunion/{reunion.pk}/resolution/"
+        return client.post(url, donnees, follow=True).content.decode()
+
+    assert "voix de plus" not in voter(2)
+    assert "97 voix de plus" in voter(99)
+    assert reunion.resolutions.count() == 2  # un avertissement, pas un refus

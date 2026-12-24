@@ -342,15 +342,21 @@ def tresorerie(saison) -> dict:
         prévisionnelle = solde pointé + (recettes prévues − réalisées)
                                        − (dépenses prévues − réalisées)
 
+    Le reste se calcule **catégorie par catégorie**, puis s'additionne : fait sur
+    les totaux, un dépassement sur la salle effaçait la dépense de son encore à
+    venir, et la prévision était trop belle.
+
     Tout est un repère à rapprocher des comptes réels. Sans saison, on ne projette
     pas (reste à réaliser nul)."""
     solde = SoldeTresorerie.charger()
     if saison is not None:
-        totaux = bilan_par_categorie(saison)["totaux"]
+        lignes = bilan_par_categorie(saison)["lignes"]
         # « Reste à réaliser » = ce qui est budgété mais pas encore réalisé, donc
         # jamais négatif : si le réalisé dépasse déjà le prévu, il ne reste rien.
-        reste_a_encaisser = max(_ZERO, totaux["recette_prevu"] - totaux["recette_realise"])
-        reste_a_decaisser = max(_ZERO, totaux["depense_prevu"] - totaux["depense_realise"])
+        reste_a_encaisser, reste_a_decaisser = (
+            sum((max(_ZERO, li[f"{flux}_prevu"] - li[f"{flux}_realise"]) for li in lignes), _ZERO)
+            for flux in ("recette", "depense")
+        )
     else:
         reste_a_encaisser = _ZERO
         reste_a_decaisser = _ZERO

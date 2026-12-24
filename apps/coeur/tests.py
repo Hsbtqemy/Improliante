@@ -167,7 +167,7 @@ def test_synchroniser_compte_recopie_sans_toucher_l_identifiant(db):
     ouvrir_compte(membre)
     membre.prenom, membre.nom, membre.email = "Ava", "Prade", "ava2@example.org"
     membre.save()
-    synchroniser_compte(membre)
+    synchroniser_compte(membre, par=membre.user)
     membre.user.refresh_from_db()
     assert membre.user.last_name == "Prade"
     assert membre.user.email == "ava2@example.org"
