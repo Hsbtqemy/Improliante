@@ -883,6 +883,9 @@ h3 {
 }
 .carte__image {
   width: 100%;
+  /* Sans `auto`, l'attribut `height` de l'image (1200 px pour une affiche)
+     l'emporte sur `aspect-ratio` : la carte s'étire et l'affiche est rognée. */
+  height: auto;
   aspect-ratio: 3 / 4; /* affiche portrait : garde sa forme, plus de bandeau recadré */
   object-fit: cover;
   display: block;

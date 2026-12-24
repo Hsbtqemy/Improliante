@@ -1351,6 +1351,40 @@ def _mesurer(css, racine, selecteurs, lettre, mode, fautifs):
     )
 
 
+def test_chaque_image_de_media_a_une_hauteur_en_css():
+    """`_image.html` pose les dimensions réelles du fichier en attributs. Une
+    classe qui ne fixe pas `height` laisse donc l'attribut gagner, même contre
+    un `aspect-ratio` : les affiches en carte s'étiraient à 1200 px de haut."""
+    import pathlib
+    import re
+
+    from django.conf import settings
+
+    base = pathlib.Path(settings.BASE_DIR)
+    css = (base / "front/static/css/site.css").read_text(encoding="utf-8")
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    classes = {
+        classe
+        for gabarit in (base / "front/templates").rglob("*.html")
+        for inclusion in re.findall(
+            r'\{% include "_image\.html"[^%]*%\}', gabarit.read_text(encoding="utf-8")
+        )
+        for classe in re.findall(r'classe="([^"]+)"', inclusion)
+    }
+    assert "carte__image" in classes, "aucune inclusion lue : le test ne prouve plus rien"
+
+    sans_hauteur = [
+        classe
+        for classe in sorted(classes)
+        if not any(
+            re.search(r"(?<![\w-])height:", corps)
+            for liste, corps in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+            if f".{classe}" in [s.strip() for s in liste.split(",")]
+        )
+    ]
+    assert not sans_hauteur, f"hauteur laissée à l'attribut HTML : {sans_hauteur}"
+
+
 # --- Présentation de l'association ------------------------------------------
 #
 # L'accroche et la présentation vivaient en dur dans deux gabarits : le bureau
