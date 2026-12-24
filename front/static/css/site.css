@@ -432,7 +432,7 @@ main {
   place-items: center;
   border-radius: var(--rayon);
   background: var(--couleur-primaire-clair);
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
   font-size: 1.1rem;
 }
 .action-carte__fleche {
@@ -460,7 +460,7 @@ main {
   display: grid;
   place-items: center;
   background: var(--couleur-primaire-clair);
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
 }
 .accueil-tete__avatar .ico {
   width: 1.8rem;
@@ -516,7 +516,7 @@ main {
 }
 .rappel__ico {
   flex: 0 0 1.5rem;
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
 }
 .rappel__meta {
   color: var(--couleur-muet);
@@ -547,7 +547,7 @@ main {
   align-self: start;
   border-radius: var(--rayon);
   background: var(--couleur-primaire-clair);
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
   padding: 0.35rem 0;
 }
 .date-carte__num {
@@ -594,8 +594,8 @@ main {
   font-size: 0.95rem;
 }
 .acces-rapides a:hover {
-  border-color: var(--couleur-primaire);
-  color: var(--couleur-primaire);
+  border-color: var(--couleur-lien);
+  color: var(--couleur-lien);
 }
 .adhesion-ligne {
   margin-top: 0.9rem;
@@ -1168,7 +1168,7 @@ h3 {
   padding-top: 0.5rem;
 }
 .totaux__ttc td {
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
   font-weight: 700;
 }
 .ligne-facturation--supprimee {
@@ -1255,7 +1255,7 @@ th.montant {
   margin: 0;
 }
 .liste-entete__compte {
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
   font-size: 0.8rem;
   font-weight: 800;
   text-transform: uppercase;
@@ -1300,12 +1300,12 @@ th.montant {
 /* Encadré « total » (vue détail facture / devis) */
 .total-encadre {
   display: inline-block;
-  border: 2px solid var(--couleur-primaire);
+  border: 2px solid var(--couleur-lien);
   border-radius: var(--rayon);
   padding: 0.5rem 1.1rem;
   font-size: 1.2rem;
   font-weight: 700;
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1403,7 +1403,7 @@ th.montant {
      h2 sans classe, donc sous ce clamp : l'agenda rejoint son voisin. */
   font-size: 1.4rem;
   text-transform: capitalize;
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
   border-bottom: 2px solid var(--couleur-primaire-clair);
   padding-bottom: 0.35rem;
   margin-bottom: 0.9rem;
@@ -1470,7 +1470,7 @@ th.montant {
   line-height: 1.1;
   border-radius: var(--rayon);
   background: var(--couleur-primaire-clair);
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
   padding: 0.4rem 0;
 }
 .agenda-carte__jsem {
@@ -1628,7 +1628,7 @@ th.montant {
   overflow: hidden;
   border-radius: 0.3rem;
   background: var(--couleur-primaire-clair);
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
   font-size: 0.74rem;
   line-height: 1.15;
   text-decoration: none;
@@ -1807,7 +1807,7 @@ th.montant {
 }
 .carte-membre__tag--personnel {
   background: var(--couleur-primaire-clair);
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
 }
 .carte-membre__tag--collectif {
   background: #fff3cd;
@@ -1844,7 +1844,7 @@ th.montant {
   transform: translateY(-2px);
   border-color: var(--couleur-primaire);
   box-shadow: var(--ombre-forte);
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
 }
 .linktree__lien .ico {
   flex: none;
@@ -1853,7 +1853,7 @@ th.montant {
   color: var(--couleur-muet);
 }
 .linktree__lien:hover .ico {
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
 }
 
 /* Formulaires */
@@ -2339,7 +2339,7 @@ a.tuile:hover {
   font-size: 1.15rem;
 }
 .finances-bloc__titre .ico {
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
 }
 .finances-bloc__titre small {
   color: var(--couleur-muet);
@@ -2414,8 +2414,8 @@ a.tuile:hover {
   background: var(--surface-alt);
 }
 .onglet--actif {
-  color: var(--couleur-primaire);
-  border-bottom-color: var(--couleur-primaire);
+  color: var(--couleur-lien);
+  border-bottom-color: var(--couleur-lien);
 }
 /* Barre d'actions + filtre au-dessus d'une liste à onglets */
 .facturation-barre {
@@ -2670,6 +2670,7 @@ a.tuile:hover {
   min-height: 2.75rem;
   padding: 0.4rem 0.6rem;
   background: var(--surface);
+  color: var(--couleur-texte);
   border: 1px solid var(--bordure);
   border-radius: var(--rayon);
 }
@@ -2704,7 +2705,7 @@ a.tuile:hover {
   text-decoration: none;
 }
 .fil-ariane a:hover {
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
   background: var(--couleur-primaire-clair);
 }
 .fil-ariane .ico {
@@ -2812,7 +2813,7 @@ summary.lien-bouton::-webkit-details-marker {
   place-items: center;
   border-radius: var(--rayon);
   background: var(--couleur-primaire-clair);
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
 }
 .ged-item__ico .ico {
   width: 1.3rem;
@@ -2880,13 +2881,13 @@ summary.lien-bouton::-webkit-details-marker {
 /* Variante bouton discret (contour, secondaire) — hors formulaire__actions */
 .lien-bouton--discret {
   background: transparent;
-  color: var(--couleur-primaire);
-  border-color: var(--couleur-primaire);
+  color: var(--couleur-lien);
+  border-color: var(--couleur-lien);
   box-shadow: none;
 }
 .lien-bouton--discret:hover {
   background: var(--couleur-primaire-clair);
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
 }
 
 /* Deux panneaux : arborescence (gauche) + contenu du dossier (droite).
@@ -2975,11 +2976,11 @@ summary.lien-bouton::-webkit-details-marker {
 .ged-tree__nav a.est-actif,
 .ged-tree__racine.est-actif {
   background: var(--couleur-primaire-clair);
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
   font-weight: 700;
 }
 .ged-tree__nav a.est-actif .ico {
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
 }
 /* En-tête de branche : lien vers la section de la vue d'ensemble. Il garde
    l'allure d'une étiquette de groupe, d'où la reprise des règles ci-dessus. */
@@ -3085,14 +3086,14 @@ summary.lien-bouton::-webkit-details-marker {
 .formulaire .formulaire__actions .lien-bouton:not(.lien-bouton--primaire):not(.lien-bouton--accent),
 .layout-espace .espace-grille__contenu .lien-bouton:not(.lien-bouton--primaire):not([aria-disabled]) {
   background: transparent;
-  color: var(--couleur-primaire);
-  border-color: var(--couleur-primaire);
+  color: var(--couleur-lien);
+  border-color: var(--couleur-lien);
   box-shadow: none;
 }
 .formulaire .formulaire__actions .lien-bouton:not(.lien-bouton--primaire):not(.lien-bouton--accent):hover,
 .layout-espace .espace-grille__contenu .lien-bouton:not(.lien-bouton--primaire):not([aria-disabled]):hover {
   background: var(--couleur-primaire-clair);
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
 }
 
 /* Champ affichant un lien à copier (ex. lien d'activation d'un compte) */
@@ -3243,7 +3244,7 @@ summary.lien-bouton::-webkit-details-marker {
 .fiche-ligne__retirer:focus-visible {
   border-color: var(--couleur-primaire);
   background: var(--couleur-primaire-clair);
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
 }
 /* Porteurs d'un projet (back-office) : cases à cocher en grille compacte plutôt
    qu'une longue colonne. Le <div id="id_porteurs"> est généré par le widget
@@ -3619,7 +3620,7 @@ html[data-theme="3"] .hero__titre {
   color: var(--couleur-texte);
 }
 html[data-theme="3"] .hero__titre .accent {
-  color: var(--couleur-primaire);
+  color: var(--couleur-lien);
 }
 html[data-theme="3"] .hero__intro {
   color: var(--couleur-muet);
@@ -3628,8 +3629,8 @@ html[data-theme="3"] .hero::after {
   background: radial-gradient(circle, rgba(160, 31, 60, 0.12), transparent 70%);
 }
 html[data-theme="3"] .hero .lien-bouton--ghost {
-  border-color: var(--couleur-primaire);
-  color: var(--couleur-primaire);
+  border-color: var(--couleur-lien);
+  color: var(--couleur-lien);
 }
 html[data-theme="3"] .hero .lien-bouton--ghost:hover {
   background: var(--couleur-primaire-clair);
@@ -4214,8 +4215,8 @@ html.contraste.sombre .viz {
   line-height: 1.2;
 }
 .ligne-facturation__deplacer:hover {
-  border-color: var(--couleur-primaire);
-  color: var(--couleur-primaire);
+  border-color: var(--couleur-lien);
+  color: var(--couleur-lien);
 }
 
 /* Édition d'une page artiste : où en est le brouillon (VIT-4). */

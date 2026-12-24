@@ -1249,6 +1249,7 @@ _PAIRES_AA = [
     ("lien sur carte", "--couleur-lien", "--surface", None, 4.5),
     ("lien sur canvas", "--couleur-lien", "--canvas", None, 4.5),
     ("lien sur surface alternée", "--couleur-lien", "--surface-alt", None, 4.5),
+    ("accent sur teinte claire", "--couleur-lien", "--couleur-primaire-clair", None, 4.5),
     ("blanc sur bouton primaire", "#ffffff", "--couleur-primaire", None, 4.5),
     ("blanc sur en-tête", "#ffffff", "--ink", None, 4.5),
     ("texte sur teinte claire", "--couleur-texte", "--couleur-primaire-clair", None, 4.5),
@@ -1268,6 +1269,22 @@ _PAIRES_AA = [
     # donc il tient le même seuil que le texte courant, pas celui d'un ornement.
     ("texte sur bouton neutralisé", "--couleur-texte", "--surface-alt", None, 4.5),
 ]
+
+
+def test_aucun_texte_n_est_peint_en_couleur_primaire():
+    """`--couleur-primaire` est un FOND : elle ne s'éclaircit pas en mode sombre,
+    où elle donnait des boutons et onglets à 2,2 de contraste. Le texte d'accent
+    passe par `--couleur-lien`, que les paires ci-dessus mesurent."""
+    import pathlib
+    import re
+
+    from django.conf import settings
+
+    css = (pathlib.Path(settings.BASE_DIR) / "front/static/css/site.css").read_text(
+        encoding="utf-8"
+    )
+    assert re.search(r"(?m)^\s*color: var\(--couleur-lien\)", css)
+    assert not re.findall(r"(?m)^\s*color: var\(--couleur-primaire\)", css)
 
 
 def _jetons_du_theme(css, selecteur):
