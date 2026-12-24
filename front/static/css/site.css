@@ -57,7 +57,7 @@
   --rail-sep: rgba(255, 255, 255, 0.09);
 
   /* Typographie */
-  --police-titre: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --police-titre: "Bricolage Grotesque", "Bricolage repli", system-ui, sans-serif;
   --graisse-titre: 800;
   /* Contrat de variables pour le panneau d'accessibilité
      (taille du texte, interligne — bascule via une classe sur <html>). */
@@ -349,7 +349,7 @@ main {
 }
 
 /* --- Espace connecté : chrome applicatif partagé ------------------------- */
-/* Le contenu devient un panneau « app » posé sur le fond (canvas/mesh). */
+/* Le contenu devient un panneau « app » posé sur le fond (canvas + grain). */
 .espace-grille--avec-nav .espace-grille__contenu {
   background: var(--surface);
   border: 1px solid var(--bordure);
@@ -2085,52 +2085,29 @@ html.anim-reduites * {
   transition: none !important;
 }
 
-/* --- Polices de titre ------------------------------------------------------
-   Auto-hébergées : servir Google Fonts depuis leur CDN transmet l'IP des
+/* --- Police de titre -------------------------------------------------------
+   Bricolage Grotesque, choisie le 24 décembre 2026 (`pilotage/VIT-3.md`).
+   Auto-hébergée : servir Google Fonts depuis leur CDN transmet l'IP des
    visiteurs à Google, ce que la CNIL sanctionne pour un site français.
-   `font-weight: 100 900` couvre toute la plage avec un seul fichier et empêche
-   le navigateur de graisser artificiellement les fontes qui n'ont qu'une
-   graisse (Instrument Serif) — le faux gras est laid et illisible en grand.
-   Le choix se fait en direct via le sélecteur DEV en bas de page (`?titre=`).
-   Une fois la police arrêtée : ne garder que la sienne, la précharger, et
-   calculer un `size-adjust` sur la police de repli pour ne pas rouvrir le CLS. */
-@font-face {
-  font-family: "Fraunces";
-  src: url("../fonts/fraunces.woff2") format("woff2");
-  font-weight: 100 900;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Playfair Display";
-  src: url("../fonts/playfair.woff2") format("woff2");
-  font-weight: 100 900;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Instrument Serif";
-  src: url("../fonts/instrument.woff2") format("woff2");
-  font-weight: 100 900;
-  font-display: swap;
-}
+   Le fichier est réduit aux caractères du français (26 ko) et préchargé dans
+   `base.html`. Il n'a qu'une graisse : la plage `100 900` empêche le navigateur
+   de la graisser artificiellement.
+   « Bricolage repli » est l'Arial du visiteur mis aux mesures de Bricolage : la
+   page ne saute pas quand la vraie police arrive. */
 @font-face {
   font-family: "Bricolage Grotesque";
   src: url("../fonts/bricolage.woff2") format("woff2");
   font-weight: 100 900;
   font-display: swap;
 }
-html[data-titre="fraunces"] {
-  --police-titre: "Fraunces", Georgia, "Times New Roman", serif;
-}
-html[data-titre="playfair"] {
-  --police-titre: "Playfair Display", Georgia, "Times New Roman", serif;
-}
-html[data-titre="instrument"] {
-  --police-titre: "Instrument Serif", Georgia, "Times New Roman", serif;
-  /* Une seule graisse, dessinée fine : le 800 des titres l'écraserait. */
-  --graisse-titre: 400;
-}
-html[data-titre="bricolage"] {
-  --police-titre: "Bricolage Grotesque", system-ui, sans-serif;
+@font-face {
+  font-family: "Bricolage repli";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+  font-weight: 100 900;
+  size-adjust: 99.6%;
+  ascent-override: 93.4%;
+  descent-override: 27.1%;
+  line-gap-override: 0%;
 }
 
 /* Messages (framework messages Django) */
@@ -3733,106 +3710,52 @@ html.sombre[data-theme="18"] {
 }
 
 /* =========================================================================
-   FONDS DE PAGE (data-fond) — canvas teinté + traitement dynamique / texture
-   Couche fixe derrière le contenu (z-index négatif) : les cartes blanches et
-   les bandeaux passent au-dessus. « mesh » dérive ses couleurs de la palette.
+   FOND DE PAGE — grain papier, choisi le 24 décembre 2026 (`pilotage/VIT-3.md`)
+   Couche fixe derrière le contenu (z-index négatif) : les cartes et les
+   bandeaux passent au-dessus. `multiply` fait « mordre » la trame sur le canvas
+   comme sur du papier. Statique : rien à couper pour « réduire les animations ».
    ========================================================================= */
-html[data-fond="mesh"] body::before,
-html[data-fond="grain"] body::before {
+body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-}
-/* Mesh — 4 nappes de couleur (palette) réparties dans les COINS (positions
-   explicites), fondu long pour éviter les arcs/bandes. Le calque pivote et
-   « respire » lentement → les nappes des coins bougent visiblement. Le banding
-   8-bit est cassé par la micro-texture ::after. */
-html[data-fond="mesh"] body::before {
-  inset: -30%;
-  background:
-    radial-gradient(
-      58% 58% at 18% 20%,
-      color-mix(in srgb, var(--couleur-primaire) 44%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      54% 54% at 84% 14%,
-      color-mix(in srgb, var(--accent) 40%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      60% 60% at 78% 82%,
-      color-mix(in srgb, var(--couleur-primaire-vif) 36%, transparent),
-      transparent 68%
-    ),
-    radial-gradient(
-      54% 54% at 24% 90%,
-      color-mix(in srgb, var(--ink) 22%, transparent),
-      transparent 68%
-    );
-  background-repeat: no-repeat;
-  animation: fond-derive 24s ease-in-out infinite alternate;
-  will-change: transform;
-}
-@keyframes fond-derive {
-  from {
-    transform: rotate(-5deg) scale(1.08) translate3d(-2%, -1%, 0);
-  }
-  to {
-    transform: rotate(7deg) scale(1.16) translate3d(2%, 2%, 0);
-  }
-}
-/* Micro-texture qui dithère le dégradé (supprime les bandes 8-bit) */
-html[data-fond="mesh"] body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  opacity: 0.045;
-}
-/* Grain — texture papier/affiche bien visible, statique (SVG feTurbulence).
-   mix-blend-mode: multiply → la trame « mord » le canvas comme sur du papier. */
-html[data-fond="grain"] body::before {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   opacity: 0.14;
   mix-blend-mode: multiply;
 }
 
-/* Sélecteur de test (dev) — bas-gauche, à retirer après choix */
+/* Choix des couleurs — bas-gauche, replié. Les dix-huit palettes sont offertes
+   au visiteur : c'est un réglage de confort (décision du 12 septembre 2026). */
 .theme-switch {
   position: fixed;
   left: 1rem;
   bottom: 1rem;
   z-index: 200;
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  padding: 0.5rem 0.6rem;
-  background: rgba(24, 19, 28, 0.94);
+  max-width: min(19rem, calc(100vw - 6rem));
+  background: #18131c;
   color: #fff;
   border-radius: var(--rayon);
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   box-shadow: var(--ombre-forte);
 }
-.theme-switch__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-}
-.theme-switch__label {
-  color: rgba(255, 255, 255, 0.6);
+.theme-switch summary {
+  padding: 0.65rem 0.9rem;
+  cursor: pointer;
   font-weight: 700;
-  min-width: 3.5rem;
+}
+.theme-switch__choix {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.3rem;
+  padding: 0 0.7rem 0.7rem;
 }
 .theme-switch a {
   color: #fff;
+  text-align: center;
   text-decoration: none;
-  padding: 0.28rem 0.5rem;
+  padding: 0.35rem 0.5rem;
   border-radius: 0.3rem;
   border: 1px solid rgba(255, 255, 255, 0.22);
 }
@@ -3844,6 +3767,11 @@ html[data-fond="grain"] body::before {
   color: var(--ink);
   border-color: var(--accent);
   font-weight: 700;
+}
+@media print {
+  .theme-switch {
+    display: none;
+  }
 }
 
 /* ==========================================================================
