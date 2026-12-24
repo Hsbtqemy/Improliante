@@ -45,6 +45,7 @@ statut: interrompu
 - [x] Le bureau emploie les mots des menus : spectacle, date, cotisation
 
 ### Vérifications
+- [x] De 480 à 1440 px, douze largeurs, aucune page mesurée ne déborde et seul le bilan défile ; sur tablette le menu public se replie et les fiches passent sur une colonne
 - [ ] Passe `qa/audits-de-decembre.md` jouée sur un vrai téléphone
 - [ ] Contrôler le rendu des titres longs sur 375 px (« Politique de confidentialité », titres de spectacles)
 - [ ] Regarder à l'écran les dix-huit palettes en mode sombre : le test mesure la couleur, pas la lisibilité d'ensemble

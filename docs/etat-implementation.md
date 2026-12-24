@@ -219,7 +219,8 @@ dimensions et la vignette d'avant. Le stock antérieur se reprend par
 `manage.py preparer_medias` ; `--tout` repasse aussi sur les images déjà préparées,
 pour en retirer les métadonnées.
 
-Un tableau de gestion porte `tableau--fiches` : sous 48rem chaque ligne devient une
+Un tableau de gestion porte `tableau--fiches` : sous 46rem de place OFFERTE AU TABLEAU
+(requête de conteneur, pas d'écran : le rail compte) chaque ligne devient une
 carte, et chaque `<td>` sauf le premier nomme sa colonne par `data-label`. Un tableau
 sans lien ni champ reçoit `tabindex="0" role="region" aria-label` sur son
 `tableau-wrap`. Deux tests de `apps/common/tests.py` le retiennent.
