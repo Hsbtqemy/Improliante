@@ -1,45 +1,39 @@
 {% extends "base.html" %}
 
 {% block title %}
-  {% if evenement %}Modifier « {{ evenement.titre }} »{% else %}Nouvel événement{% endif %} — L'Improliante
+  {% if evenement %}Modifier « {{ evenement.titre }} »{% else %}Nouvelle date{% endif %} — L'Improliante
 {% endblock %}
 
 {% block contenu %}
   <header class="page-tete">
-    <span class="page-tete__eyebrow">Espace membre</span>
+    <span class="page-tete__eyebrow">Mon espace</span>
     {% if evenement %}
       <h1>Modifier « {{ evenement.titre }} »</h1>
       <p class="page-tete__sous">
         Statut :
         <span class="badge badge--{{ evenement.statut_moderation }}">
-          {{ evenement.get_statut_moderation_display }}
+          {{ evenement.etat_pour_auteur }}
         </span>
       </p>
     {% else %}
-      <h1>Proposer un événement</h1>
+      <h1>Nouvelle date</h1>
     {% endif %}
   </header>
   {% if evenement %}
     {% if evenement.statut_moderation == "refuse" and evenement.motif_refus %}
       <div class="message message--error" role="alert">
-        <strong>Événement refusé.</strong> {{ evenement.motif_refus }}
-        Corrigez puis soumettez à nouveau.
+        <strong>Retirée par le bureau.</strong> {{ evenement.motif_refus }}
+        Vous pouvez corriger puis publier à nouveau.
       </div>
     {% endif %}
   {% endif %}
 
-  <p class="carte-projet__meta">
-    La visibilité (public / membres / interne) est fixée par le bureau à la validation.
-  </p>
-
   {% if evenement and evenement.statut_moderation == "publie" %}
     <p class="message message--info" role="status">
-      Cet événement est publié : vos modifications seront mises en ligne
-      <strong>immédiatement</strong>, et le bureau en sera informé pour vérification.
-    </p>
+        Cette date est en ligne : vos modifications paraîtront dès l'enregistrement.
+      </p>
   {% endif %}
 
-  {% if editable %}
     <form method="post" class="formulaire" enctype="multipart/form-data" novalidate>
       {% csrf_token %}
       {% if form.non_field_errors %}
@@ -107,12 +101,12 @@
       </fieldset>
 
       <div class="formulaire__actions">
-        {% if peut_soumettre %}
+        {% if peut_publier %}
           <button type="submit" name="action" value="enregistrer" class="lien-bouton">
-            Enregistrer le brouillon
+            {% if evenement and evenement.statut_moderation != 'brouillon' %}Enregistrer sans publier{% else %}Garder en brouillon{% endif %}
           </button>
-          <button type="submit" name="action" value="soumettre" class="lien-bouton lien-bouton--primaire">
-            Soumettre à validation
+          <button type="submit" name="action" value="publier" class="lien-bouton lien-bouton--primaire">
+            Publier
           </button>
         {% else %}
           <button type="submit" name="action" value="enregistrer" class="lien-bouton lien-bouton--primaire">
@@ -121,29 +115,12 @@
         {% endif %}
       </div>
     </form>
-  {% elif est_bureau %}
-    <p>
-      Cet événement est en cours de validation par le bureau : il n'est plus modifiable
-      depuis l'espace membre. En tant que membre du bureau, vous pouvez l'éditer
-      directement dans le back-office.
-    </p>
-    <p>
-      <a class="lien-bouton lien-bouton--primaire" href="{% url 'backoffice:editer_evenement' evenement.pk %}">
-        Modifier dans le back-office
-      </a>
-    </p>
-  {% else %}
-    <p>
-      Cet événement est en cours de validation par le bureau : il n'est plus
-      modifiable ici. Contactez le bureau si une correction est nécessaire.
-    </p>
-  {% endif %}
 
   <p>
     {% if evenement %}
       <a href="{% url 'espace_membre:voir_evenement' evenement.pk %}">← Retour à la fiche</a>
     {% else %}
-      <a href="{% url 'espace_membre:mes_evenements' %}">← Retour à mes événements</a>
+      <a href="{% url 'espace_membre:mes_projets' %}">← Retour à mes spectacles et dates</a>
     {% endif %}
   </p>
 {% endblock %}

@@ -11,9 +11,16 @@ propriétaire) et de centraliser la logique hors des vues.
 
 from __future__ import annotations
 
-from django.db import transaction
+from functools import partial
 
-from .models import Document, Dossier
+from django.db import transaction
+from django.utils import timezone
+
+from .models import Document, Dossier, EnvoiBureau
+
+
+class EnvoiDejaTraite(Exception):
+    """Le bureau a déjà traité cet envoi : son auteur ne peut plus le reprendre."""
 
 
 class DossierNonVide(Exception):
@@ -273,3 +280,43 @@ def _propager_visibilite(dossier_pk: int, visibilite: str) -> None:
         return  # la visibilité ne s'applique qu'à l'espace personnel
     pks = [dossier.pk, *dossier.get_descendants().values_list("pk", flat=True)]
     Dossier.objects.filter(pk__in=pks).update(visibilite=visibilite)
+
+
+# --- Envois au bureau --------------------------------------------------------
+
+
+def marquer_envoi_traite(envoi: EnvoiBureau, *, par) -> bool:
+    """Le bureau a traité l'envoi. `False` si c'était déjà fait (double clic)."""
+    change = EnvoiBureau.objects.filter(pk=envoi.pk, traite_le=None).update(
+        traite_le=timezone.now(), traite_par=par
+    )
+    return bool(change)
+
+
+@transaction.atomic
+def retirer_envoi(envoi: EnvoiBureau) -> None:
+    """Le membre reprend un envoi parti par erreur : ligne et fichier s'effacent.
+
+    Lève `EnvoiDejaTraite` une fois que le bureau s'en est servi : la trace reste."""
+    courant = EnvoiBureau.objects.select_for_update().get(pk=envoi.pk)
+    if courant.traite_le is not None:
+        raise EnvoiDejaTraite("Le bureau a déjà traité ce document : il reste dans l'historique.")
+    fichier = courant.fichier
+    courant.delete()
+    transaction.on_commit(partial(fichier.storage.delete, fichier.name))
+
+
+# --- Dépôt direct, sans choisir de dossier -----------------------------------
+
+NOM_DOSSIER_TROUPE = "Général"
+
+
+@transaction.atomic
+def dossier_general_troupe() -> Dossier:
+    """Le dossier où tombe un document déposé « dans la troupe » sans plus de détail."""
+    existant = (
+        Dossier.get_root_nodes()
+        .filter(espace=Dossier.Espace.COMMUN, nom=NOM_DOSSIER_TROUPE)
+        .first()
+    )
+    return existant or creer_dossier_commun(nom=NOM_DOSSIER_TROUPE)

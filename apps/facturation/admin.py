@@ -9,7 +9,16 @@ from __future__ import annotations
 
 from django.contrib import admin, messages
 
-from .models import Client, CompteurFacture, Devis, Facture, LigneDevis, LigneFacture
+from .models import (
+    Client,
+    CompteurFacture,
+    Devis,
+    Facture,
+    LigneDevis,
+    LigneFacture,
+    LigneModele,
+    ModelePiece,
+)
 from .services import ValidationRefusee, devis_deja_facture, valider_facture
 
 
@@ -141,3 +150,16 @@ class CompteurFactureAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None) -> bool:
         return False
+
+
+class LigneModeleInline(admin.TabularInline):
+    model = LigneModele
+    extra = 1
+    ordering = ("ordre",)
+
+
+@admin.register(ModelePiece)
+class ModelePieceAdmin(admin.ModelAdmin):
+    list_display = ("nom", "objet")
+    search_fields = ("nom", "objet")
+    inlines = (LigneModeleInline,)

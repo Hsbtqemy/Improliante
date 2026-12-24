@@ -776,16 +776,6 @@ summary.nav-espace__titre::after {
   flex-direction: column;
   gap: 0.1rem;
 }
-/* Entrée hors groupe (« Vue d'ensemble ») : même respiration et même séparateur
-   qu'un groupe, sans titre ni chevron — elle n'a rien à replier. Placée APRÈS
-   `.nav-espace__liste` : à spécificité égale (0,1,0), c'est l'ordre du document
-   qui tranche, et le `margin: 0` ci-dessus gagnait — le séparateur passait alors
-   à travers l'entrée courante. */
-.nav-espace__solo {
-  margin-bottom: 1rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--rail-sep);
-}
 .nav-espace__liste a {
   display: flex;
   align-items: center;
@@ -950,6 +940,7 @@ h3 {
 
 /* Lien-bouton */
 .lien-bouton {
+  font: inherit; /* un <button> et un <a> côte à côte ont la même taille */
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
@@ -1186,7 +1177,11 @@ h3 {
   width: 100%;
   min-width: 4rem;
 }
+.ligne-facturation td:first-child input[type="text"] {
+  min-width: 13rem;
+}
 .ligne-facturation td input[type="number"] {
+  min-width: 5.5rem;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -1865,6 +1860,13 @@ th.montant {
 .champ {
   margin-block: 1rem;
 }
+/* Le tableau des lignes a besoin de place ; les champs gardent leur largeur. */
+.formulaire:has([data-formset-lignes]) {
+  max-width: 56rem;
+}
+.formulaire:has([data-formset-lignes]) > .champ {
+  max-width: 40rem;
+}
 .champ label {
   display: block;
   font-weight: 600;
@@ -2142,6 +2144,9 @@ html.anim-reduites * {
 .carte-projet__titre {
   margin: 0 0 0.5rem;
   font-size: 1.15rem;
+}
+.carte-projet > details {
+  margin-top: 0.75rem;
 }
 .carte-projet__meta {
   color: var(--couleur-muet);
@@ -2724,7 +2729,8 @@ a.tuile:hover {
   margin-bottom: 1.5rem;
 }
 .ged-action {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  max-width: 100%;
 }
 .ged-action[open] {
   flex-basis: 100%;
@@ -3027,6 +3033,7 @@ summary.lien-bouton::-webkit-details-marker {
 }
 /* Conteneur scrollable pour les tables larges (mobile) */
 .tableau-wrap {
+  position: relative; /* retient les .sr-only des cellules, qui élargissaient la page */
   overflow-x: auto;
   margin-block: 1rem;
 }
@@ -3060,7 +3067,7 @@ summary.lien-bouton::-webkit-details-marker {
   flex-wrap: wrap;
   margin-top: 1.5rem;
 }
-/* Barre d'actions DANS un formulaire : filet séparateur + hiérarchie de boutons.
+/* Barre d'actions DANS un formulaire : filet séparateur.
    Restreint à `.formulaire` pour ne pas affecter les barres de boutons des listes. */
 .formulaire .formulaire__actions {
   margin-top: 2rem;
@@ -3070,13 +3077,17 @@ summary.lien-bouton::-webkit-details-marker {
 .lien-bouton--primaire {
   box-shadow: 0 3px 10px color-mix(in srgb, var(--couleur-primaire) 45%, transparent);
 }
-.formulaire .formulaire__actions .lien-bouton:not(.lien-bouton--primaire):not(.lien-bouton--accent) {
+/* Dans l'espace connecté, un seul bouton plein par groupe : l'action principale.
+   Tous pleins, ils ne disaient plus lequel presser. */
+.formulaire .formulaire__actions .lien-bouton:not(.lien-bouton--primaire):not(.lien-bouton--accent),
+.layout-espace .espace-grille__contenu .lien-bouton:not(.lien-bouton--primaire):not([aria-disabled]) {
   background: transparent;
   color: var(--couleur-primaire);
   border-color: var(--couleur-primaire);
   box-shadow: none;
 }
-.formulaire .formulaire__actions .lien-bouton:not(.lien-bouton--primaire):not(.lien-bouton--accent):hover {
+.formulaire .formulaire__actions .lien-bouton:not(.lien-bouton--primaire):not(.lien-bouton--accent):hover,
+.layout-espace .espace-grille__contenu .lien-bouton:not(.lien-bouton--primaire):not([aria-disabled]):hover {
   background: var(--couleur-primaire-clair);
   color: var(--couleur-primaire);
 }

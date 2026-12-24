@@ -14,11 +14,17 @@ from django.utils.timezone import make_aware
 from apps.agenda.models import Evenement, ImageEvenement
 from apps.budget.models import Adhesion, RecuFiscal, Saison
 from apps.budget.services import emettre_recu
-from apps.coeur.models import LienReseau, Membre, Utilisateur, champs_images_artiste
+from apps.coeur.models import (
+    LienReseau,
+    Membre,
+    ParametresAssociation,
+    Utilisateur,
+    champs_images_artiste,
+)
 from apps.coeur.services import brouillon_de, brouillon_en_attente
 from apps.common.models import Moderation
 from apps.documents import services as doc_services
-from apps.documents.models import Document, Dossier
+from apps.documents.models import Document, Dossier, EnvoiBureau
 from apps.espace_membre.forms import PageArtisteForm
 from apps.gouvernance.models import Pouvoir, Presence, Reunion, Sujet
 from apps.medias.models import Media
@@ -30,6 +36,14 @@ Statut = Moderation.StatutModeration
 def _membre(username):
     user = Utilisateur.objects.create_user(username=username, password="motdepasse")
     return Membre.objects.create(user=user)
+
+
+def _activer(*fonctions):
+    """Active des fonctions en veille (`module_…`) dans les réglages."""
+    params = ParametresAssociation.load()
+    for fonction in fonctions:
+        setattr(params, fonction, True)
+    params.save()
 
 
 def _document(confidentialite, *, cree_par=None, titre="Doc", contenu=b"%PDF-1.4 secret"):
@@ -99,6 +113,8 @@ def test_accueil_signale_une_convocation_sans_reponse(client, db):
         date=timezone.now() + timedelta(days=20),
     )
     client.force_login(membre.user)
+    assert "AG 2026" not in client.get("/espace/").content.decode()  # fonction en veille
+    _activer("module_assemblees")
     corps = client.get("/espace/").content.decode()
     assert "AG 2026" in corps
     assert "Répondre à la convocation" in corps
@@ -118,12 +134,12 @@ def test_accueil_convocation_disparait_apres_reponse(client, db):
     assert "Tout est à jour" in corps  # plus rien à traiter
 
 
-def test_accueil_propose_de_soumettre_un_projet_brouillon(client, db):
+def test_accueil_propose_de_finir_un_projet_brouillon(client, db):
     membre = _membre("alice")
     _projet_de(membre, titre="Création en cours")  # brouillon par défaut
     client.force_login(membre.user)
     corps = client.get("/espace/").content.decode()
-    assert "Finaliser et soumettre" in corps
+    assert "Finir et publier" in corps
 
 
 # --- Projets du membre : création, soumission, anti-IDOR par objet ---------
@@ -161,12 +177,13 @@ def test_membre_cree_un_projet_en_brouillon(client, db):
     assert membre in projet.porteurs.all()  # le créateur devient porteur
 
 
-def test_membre_soumet_un_projet_a_la_creation(client, db):
+def test_membre_publie_un_projet_a_la_creation(client, db):
     membre = _membre("alice")
     client.force_login(membre.user)
-    client.post("/espace/projets/nouveau/", _donnees_projet(action="soumettre"))
+    client.post("/espace/projets/nouveau/", _donnees_projet(action="publier"))
     projet = Spectacle.objects.get()
-    assert projet.statut_moderation == Statut.PROPOSE
+    assert projet.statut_moderation == Statut.PUBLIE
+    assert projet.modifie_apres_publication is True  # le bureau regardera après coup
 
 
 def test_membre_ne_peut_pas_declarer_un_projet_association(client, db):
@@ -213,7 +230,8 @@ def test_membre_ne_peut_pas_editer_le_projet_d_un_autre(client, db):
     assert projet.titre == "Secret"  # inchangé
 
 
-def test_projet_propose_n_est_plus_editable_par_le_membre(client, db):
+def test_projet_propose_reste_editable_par_le_membre(client, db):
+    """Plus de verrou « proposé » : la validation préalable a disparu."""
     membre = _membre("alice")
     projet = Spectacle.objects.create(
         titre="En attente",
@@ -224,11 +242,11 @@ def test_projet_propose_n_est_plus_editable_par_le_membre(client, db):
     client.force_login(membre.user)
     reponse = client.post(
         f"/espace/projets/{projet.pk}/modifier/",
-        _donnees_projet(titre="Modif interdite", action="enregistrer"),
+        _donnees_projet(titre="Modif permise", action="enregistrer"),
     )
-    assert reponse.status_code == 302  # redirigé, non enregistré
+    assert reponse.status_code == 302
     projet.refresh_from_db()
-    assert projet.titre == "En attente"
+    assert projet.titre == "Modif permise"
 
 
 def test_mes_projets_ne_liste_que_les_siens(client, db):
@@ -369,6 +387,7 @@ def _donnees_evenement(**extra):
         "date_fin": "",
         "lieu_texte": "Salle des fêtes",
         "spectacle": "",
+        "visibilite": "public",
     }
     donnees.update(extra)
     return donnees
@@ -390,12 +409,13 @@ def test_membre_cree_un_evenement_en_brouillon(client, db):
     assert evenement.cree_par == membre.user
 
 
-def test_membre_soumet_un_evenement(client, db):
+def test_membre_publie_un_evenement(client, db):
     membre = _membre("alice")
     client.force_login(membre.user)
-    client.post("/espace/evenements/nouveau/", _donnees_evenement(action="soumettre"))
+    client.post("/espace/evenements/nouveau/", _donnees_evenement(action="publier"))
     evenement = Evenement.objects.get()
-    assert evenement.statut_moderation == Statut.PROPOSE
+    assert evenement.statut_moderation == Statut.PUBLIE
+    assert evenement.visibilite == Evenement.Visibilite.PUBLIC
 
 
 def test_date_fin_avant_debut_refusee(client, db):
@@ -430,7 +450,7 @@ def test_membre_ne_peut_pas_editer_evenement_d_un_autre(client, db):
     assert evenement.titre == "Privé"
 
 
-def test_evenement_propose_n_est_plus_editable(client, db):
+def test_evenement_propose_reste_editable(client, db):
     membre = _membre("alice")
     evenement = Evenement.objects.create(
         titre="En attente",
@@ -441,11 +461,11 @@ def test_evenement_propose_n_est_plus_editable(client, db):
     client.force_login(membre.user)
     reponse = client.post(
         f"/espace/evenements/{evenement.pk}/modifier/",
-        _donnees_evenement(titre="Modif interdite", action="enregistrer"),
+        _donnees_evenement(titre="Modif permise", action="enregistrer"),
     )
     assert reponse.status_code == 302
     evenement.refresh_from_db()
-    assert evenement.titre == "En attente"
+    assert evenement.titre == "Modif permise"
 
 
 def test_membre_ne_peut_rattacher_que_ses_propres_spectacles(client, db):
@@ -476,7 +496,7 @@ def test_mes_evenements_ne_liste_que_les_siens(client, db):
     )
 
     client.force_login(membre.user)
-    corps = client.get("/espace/evenements/").content.decode()
+    corps = client.get("/espace/evenements/", follow=True).content.decode()
     assert "Le mien" in corps
     assert "Le sien" not in corps
 
@@ -706,7 +726,7 @@ def test_mes_fichiers_exige_la_connexion(client, db):
 
 
 def test_le_sommaire_des_fichiers_est_navigable(client, db):
-    """Chaque branche du panneau latéral est un lien vers sa section, y compris
+    """Chaque espace du panneau latéral est un lien vers sa section, y compris
     depuis un dossier — et y compris Association, dont un membre ne voit pas
     l'arborescence."""
     membre = _membre("alice")
@@ -714,16 +734,19 @@ def test_le_sommaire_des_fichiers_est_navigable(client, db):
     client.force_login(membre.user)
     for url in ("/espace/fichiers/", f"/espace/fichiers/{dossier.pk}/"):
         corps = client.get(url).content.decode()
-        for ancre in ("t-perso", "t-partage", "t-bureau", "t-association", "t-recus"):
+        for ancre in ("t-perso", "t-partage", "t-association"):
             assert f'href="/espace/fichiers/#{ancre}"' in corps, (url, ancre)
+        assert "#t-recus" not in corps  # fonction en veille
 
 
 def test_les_sections_portent_les_ancres_du_sommaire(client, db):
     membre = _membre("alice")
+    _activer("module_recus")
     client.force_login(membre.user)
     corps = client.get("/espace/fichiers/").content.decode()
-    for ancre in ("t-perso", "t-partage", "t-bureau", "t-association", "t-recus"):
+    for ancre in ("t-partage", "t-association", "t-recus"):
         assert f'id="{ancre}"' in corps, ancre
+    assert 'id="t-perso"' not in corps  # aucun ancien dossier : rien à montrer
 
 
 def test_membre_cree_un_dossier_racine(client, db):
@@ -731,13 +754,13 @@ def test_membre_cree_un_dossier_racine(client, db):
     client.force_login(membre.user)
     reponse = client.post(
         "/espace/fichiers/",
-        {"form_type": "dossier", "nom": "Photos", "description": "", "visibilite": "prive"},
+        {"form_type": "dossier", "nom": "Photos", "description": "", "branche": "partage"},
     )
     assert reponse.status_code == 302
     dossier = Dossier.objects.get(nom="Photos")
-    assert dossier.proprietaire == membre
+    assert dossier.proprietaire is None
     assert dossier.get_depth() == 1
-    assert dossier.visibilite == "prive"
+    assert dossier.espace == "commun"
 
 
 def test_membre_cree_sous_dossier_et_televerse(client, db):
@@ -807,19 +830,139 @@ def test_dossier_bureau_visible_du_bureau_pas_des_membres(client, db):
     assert client.get(f"/espace/documents/{doc.pk}/telecharger/").status_code == 200
 
 
-def test_creer_dossier_par_branche_via_le_landing(client, db):
-    """Le landing crée un dossier dans la branche indiquée (perso / bureau / partage)."""
+def test_plus_de_nouveaux_dossiers_perso_ou_bureau(client, db):
+    """Deux espaces, pas quatre : ces branches ne se créent plus."""
     membre = _membre("alice")
     client.force_login(membre.user)
-    client.post("/espace/fichiers/", {"form_type": "dossier", "branche": "perso", "nom": "P"})
-    client.post("/espace/fichiers/", {"form_type": "dossier", "branche": "bureau", "nom": "B"})
-    client.post("/espace/fichiers/", {"form_type": "dossier", "branche": "partage", "nom": "S"})
-    p = Dossier.objects.get(nom="P")
-    assert p.espace == "perso" and p.visibilite == "prive" and p.proprietaire == membre
-    b = Dossier.objects.get(nom="B")
-    assert b.espace == "perso" and b.visibilite == "bureau" and b.proprietaire == membre
-    s = Dossier.objects.get(nom="S")
-    assert s.espace == "commun" and s.proprietaire is None
+    for branche in ("perso", "bureau", "association"):
+        donnees = {"form_type": "dossier", "branche": branche, "nom": "X"}
+        assert client.post("/espace/fichiers/", donnees).status_code == 404
+    assert not Dossier.objects.exists()
+
+
+def test_un_ancien_dossier_perso_reste_accessible(client, db):
+    membre = _membre("alice")
+    dossier = _dossier_membre(membre, Visibilite.PRIVE, nom="Photos")
+    client.force_login(membre.user)
+    corps = client.get("/espace/fichiers/").content.decode()
+    assert "Mes anciens dossiers" in corps
+    assert client.get(f"/espace/fichiers/{dossier.pk}/").status_code == 200
+
+
+# --- Déposer un document, l'envoyer au bureau --------------------------------
+
+
+def _pdf(nom="contrat.pdf"):
+    return SimpleUploadedFile(nom, b"%PDF-1.4 contenu", content_type="application/pdf")
+
+
+def _envoi(membre, titre="Contrat signé"):
+    return EnvoiBureau.objects.create(membre=membre, titre=titre, fichier=_pdf())
+
+
+def test_deposer_dans_la_troupe_sans_choisir_de_dossier(client, db):
+    membre = _membre("alice")
+    client.force_login(membre.user)
+    for titre in ("Affiche", "Musique"):
+        donnees = {
+            "form_type": "document",
+            "titre": titre,
+            "fichier": _pdf(),
+            "destination": "troupe",
+        }
+        assert client.post("/espace/fichiers/", donnees).status_code == 302
+    dossier = Dossier.objects.get()  # un seul dossier « Général », réutilisé
+    assert dossier.espace == "commun"
+    assert dossier.documents.count() == 2
+
+
+def test_un_membre_ne_depose_pas_dans_l_association(client, db):
+    membre = _membre("alice")
+    client.force_login(membre.user)
+    prive = _dossier_membre(_membre("bob"), Visibilite.PRIVE, nom="À Bob")
+    for destination in ("asso-membres", "asso-bureau", f"dossier-{prive.pk}", "dossier-999"):
+        donnees = {
+            "form_type": "document",
+            "titre": "X",
+            "fichier": _pdf(),
+            "destination": destination,
+        }
+        assert client.post("/espace/fichiers/", donnees).status_code == 200  # refusé
+    assert not Document.objects.exists()
+
+
+def test_le_bureau_depose_dans_l_association(client, db):
+    client.force_login(_staff())
+    for destination, attendue in (("asso-membres", "membres"), ("asso-bureau", "prive")):
+        donnees = {
+            "form_type": "document",
+            "titre": destination,
+            "fichier": _pdf(),
+            "destination": destination,
+        }
+        assert client.post("/espace/fichiers/", donnees).status_code == 302
+        assert Document.objects.get(titre=destination).confidentialite == attendue
+
+
+def test_envoyer_un_document_au_bureau_puis_le_suivre(client, db):
+    membre = _membre("alice")
+    client.force_login(membre.user)
+    donnees = {
+        "form_type": "envoi",
+        "titre": "Contrat signé",
+        "message": "Pour samedi",
+        "fichier": _pdf(),
+        "membre": "999",  # un champ forgé ne change pas l'expéditeur
+    }
+    assert client.post("/espace/fichiers/", donnees).status_code == 302
+    envoi = EnvoiBureau.objects.get()
+    assert envoi.membre == membre
+
+    client.force_login(_staff())
+    accueil = client.get("/bureau/").content.decode()
+    assert "Contrat signé" in accueil
+    assert "Pour samedi" in accueil
+    client.post(f"/bureau/envois/{envoi.pk}/traiter/")
+    assert not client.get("/bureau/").context["envois"]
+
+    client.force_login(membre.user)
+    assert "Traité" in client.get("/espace/fichiers/").content.decode()
+
+
+def test_envoi_refuse_un_executable(client, db):
+    membre = _membre("alice")
+    client.force_login(membre.user)
+    donnees = {"form_type": "envoi", "titre": "X", "fichier": _pdf("virus.exe")}
+    assert client.post("/espace/fichiers/", donnees).status_code == 200
+    assert not EnvoiBureau.objects.exists()
+
+
+def test_un_envoi_ne_se_lit_que_par_son_auteur_et_le_bureau(client, db):
+    """Anti-IDOR : l'identifiant deviné d'un envoi ne donne rien à un autre membre."""
+    alice, bob = _membre("alice"), _membre("bob")
+    envoi = _envoi(alice)
+    url = f"/espace/envois/{envoi.pk}/telecharger/"
+    assert client.get(url).status_code == 302  # anonyme : connexion
+    client.force_login(bob.user)
+    assert client.get(url).status_code == 404
+    assert client.post(f"/espace/envois/{envoi.pk}/reprendre/").status_code == 404
+    assert client.post(f"/bureau/envois/{envoi.pk}/traiter/").status_code in (302, 403)
+    envoi.refresh_from_db()
+    assert envoi.traite_le is None
+    assert "Contrat signé" not in client.get("/espace/fichiers/").content.decode()
+    for autorise in (alice.user, _staff()):
+        client.force_login(autorise)
+        assert client.get(url).status_code == 200
+
+
+def test_reprendre_un_envoi_tant_qu_il_n_est_pas_traite(client, db):
+    alice = _membre("alice")
+    a_reprendre, traite = _envoi(alice), _envoi(alice, "Traité")
+    doc_services.marquer_envoi_traite(traite, par=None)
+    client.force_login(alice.user)
+    for envoi in (a_reprendre, traite):
+        client.post(f"/espace/envois/{envoi.pk}/reprendre/")
+    assert list(EnvoiBureau.objects.all()) == [traite]
 
 
 def test_sous_dossier_herite_de_la_branche_du_parent(client, db):
@@ -1596,6 +1739,7 @@ def _recu_pour(membre, **extra):
 def test_mes_recus_ne_liste_que_les_siens(client, db):
     """Les reçus sont une section de « Fichiers » ; un membre n'y voit que les siens."""
     membre = _membre("alice")
+    _activer("module_recus")
     autre = _membre("bob")
     _recu_pour(membre, montant=Decimal("111.00"))
     _recu_pour(autre, montant=Decimal("999.00"))
@@ -1770,45 +1914,6 @@ def test_suppression_association_reservee_au_bureau(client, db):
 # --- Fiche verrouillée : raccourci back-office pour le bureau ---------------
 
 
-def _evenement_verrouille(auteur):
-    """Événement « proposé » (en attente du contrôle initial du bureau, donc
-    verrouillé côté auteur) créé par `auteur`. NB : une fois *publié*, il
-    redevient éditable — c'est le cas testé plus bas."""
-    return Evenement.objects.create(
-        titre="Nuit blanche",
-        date_debut=timezone.now() + timedelta(days=5),
-        statut_moderation=Statut.PROPOSE,
-        visibilite=Evenement.Visibilite.PUBLIC,
-        cree_par=auteur.user,
-    )
-
-
-def test_evenement_verrouille_le_bureau_a_un_lien_backoffice(client, db):
-    """Quand l'auteur est aussi membre du bureau, la page verrouillée propose
-    d'éditer dans le back-office plutôt que « contactez le bureau »."""
-    membre = _membre("presidente")
-    membre.user.is_staff = True  # membre du bureau (est_bureau)
-    membre.user.save()
-    evt = _evenement_verrouille(membre)
-    client.force_login(membre.user)
-
-    corps = client.get(f"/espace/evenements/{evt.pk}/modifier/").content.decode()
-    assert "Modifier dans le back-office" in corps
-    assert f"/bureau/evenements/{evt.pk}/" in corps
-    assert "Contactez le bureau" not in corps
-
-
-def test_evenement_verrouille_membre_ordinaire_renvoie_au_bureau(client, db):
-    """Un auteur sans rôle bureau garde le message « contactez le bureau »."""
-    membre = _membre("simple")
-    evt = _evenement_verrouille(membre)
-    client.force_login(membre.user)
-
-    corps = client.get(f"/espace/evenements/{evt.pk}/modifier/").content.decode()
-    assert "Contactez le bureau" in corps
-    assert "Modifier dans le back-office" not in corps
-
-
 # --- Édition d'une fiche PUBLIÉE : en ligne aussitôt + signalement bureau ---
 
 
@@ -1866,9 +1971,9 @@ def test_page_edition_publie_annonce_mise_en_ligne_immediate(client, db):
     client.force_login(membre.user)
 
     corps = client.get(f"/espace/evenements/{evt.pk}/modifier/").content.decode()
-    assert "immédiatement" in corps
+    assert "dès l'enregistrement" in corps
     assert "Enregistrer les modifications" in corps
-    assert "Soumettre à validation" not in corps  # déjà publié : pas de re-soumission
+    assert "Soumettre" not in corps
 
 
 def test_bureau_voit_les_fiches_a_revoir_et_les_acquitte(client, db):
@@ -1879,7 +1984,7 @@ def test_bureau_voit_les_fiches_a_revoir_et_les_acquitte(client, db):
     client.force_login(_staff())
 
     corps = client.get("/bureau/moderation/").content.decode()
-    assert "À revoir" in corps
+    assert "Publications à regarder" in corps
     assert "Retouche" in corps
 
     reponse = client.post(f"/bureau/moderation/evenement/{evt.pk}/revu/")
@@ -1911,14 +2016,31 @@ def test_voir_evenement_anti_idor(client, db):
     assert client.get(f"/espace/evenements/{evt.pk}/").status_code == 404
 
 
-def test_voir_evenement_propose_pas_de_bouton_modifier(client, db):
+def test_un_membre_retire_sa_date_du_site(client, db):
     membre = _membre("alice")
-    evt = _evenement_verrouille(membre)  # proposé → verrouillé côté auteur
-    client.force_login(membre.user)
+    evt = _evenement_publie_de(membre)
+    autre = _membre("bob")
+    client.force_login(autre.user)
+    assert client.post(f"/espace/evenements/{evt.pk}/retirer/").status_code == 404
 
-    corps = client.get(f"/espace/evenements/{evt.pk}/").content.decode()
-    assert "modification en pause" in corps
-    assert f"/espace/evenements/{evt.pk}/modifier/" not in corps
+    client.force_login(membre.user)
+    assert "Retirer du site" in client.get(f"/espace/evenements/{evt.pk}/").content.decode()
+    client.post(f"/espace/evenements/{evt.pk}/retirer/")
+    evt.refresh_from_db()
+    assert evt.statut_moderation == Statut.BROUILLON
+
+
+def test_ma_page_se_montre_et_se_retire_par_son_membre(client, db):
+    membre = _membre("alice")
+    client.force_login(membre.user)
+    client.post("/espace/profil/masquer/")
+    membre.refresh_from_db()
+    assert membre.visible_sur_site is False
+    Membre.objects.filter(pk=membre.pk).update(visible_sur_site=True)
+    assert "Retirer ma page du site" in client.get("/espace/profil/").content.decode()
+    client.post("/espace/profil/masquer/")
+    membre.refresh_from_db()
+    assert membre.visible_sur_site is False
 
 
 def test_voir_projet_anti_idor(client, db):
@@ -1933,7 +2055,7 @@ def test_mes_evenements_lie_vers_la_fiche_pas_le_formulaire(client, db):
     membre = _membre("alice")
     evt = _evenement_publie_de(membre)
     client.force_login(membre.user)
-    corps = client.get("/espace/evenements/").content.decode()
+    corps = client.get("/espace/evenements/", follow=True).content.decode()
     assert f'href="/espace/evenements/{evt.pk}/"' in corps  # vers la fiche (lecture)
 
 
@@ -3062,6 +3184,7 @@ def test_un_recu_annule_reste_visible_mais_ne_se_telecharge_plus(client, db):
     from apps.budget.services import annuler_recu
 
     membre = _membre("alice")
+    _activer("module_recus")
     recu = _recu_pour(membre)
     annuler_recu(recu, par=None, motif="Montant erroné")
     client.force_login(membre.user)

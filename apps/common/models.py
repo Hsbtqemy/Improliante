@@ -1,8 +1,8 @@
 """Modèles partagés entre domaines : deux abstraits, et une table technique.
 
 - `Horodatage` : dates de création / modification automatiques.
-- `Moderation` : cycle de modération `brouillon → proposé → publié / refusé`
-  avec traçabilité `cree_par` / `valide_par` et date de publication.
+- `Moderation` : état de publication `brouillon → publié`, ou `refusé` quand le
+  bureau retire (`proposé` : fiches d'avant la publication directe), avec traçabilité `cree_par` / `valide_par` et date de publication.
 - `CompteurDebit` : compteurs de la limite d'envois (cf. `debit.py`).
 
 Le cycle de modération est le même pour l'agenda, les spectacles et la
@@ -78,6 +78,16 @@ class Moderation(models.Model):
     def est_publie(self) -> bool:
         """Vrai si la fiche est au statut « publié »."""
         return self.statut_moderation == self.StatutModeration.PUBLIE
+
+    @property
+    def etat_pour_auteur(self) -> str:
+        """L'état dit à l'auteur en mots simples (« En ligne », « Retiré »…)."""
+        return {
+            self.StatutModeration.BROUILLON: "Brouillon",
+            self.StatutModeration.PROPOSE: "Pas encore en ligne",
+            self.StatutModeration.PUBLIE: "En ligne",
+            self.StatutModeration.REFUSE: "Retiré par le bureau",
+        }.get(self.statut_moderation, "")
 
 
 class CompteurDebit(models.Model):

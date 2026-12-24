@@ -1,40 +1,34 @@
 {% extends "base.html" %}
 
-{% block title %}Facturation — Gestion{% endblock %}
+{% block title %}Factures et devis — Gestion{% endblock %}
 
 {% block contenu %}
   <header class="page-tete">
-    <span class="page-tete__eyebrow">Gestion · Finances</span>
-    <h1>Facturation</h1>
+    <span class="page-tete__eyebrow">Gestion</span>
+    <h1>Factures et devis</h1>
   </header>
 
-  {% include "backoffice/_facturation_nav.html" with actif=onglet %}
-
-  <div class="liste-entete">
-    <span class="liste-entete__compte">
-      {{ page.paginator.count }}
-      {% if onglet == 'devis' %}devis{% elif onglet == 'avoirs' %}avoir{{ page.paginator.count|pluralize }}{% else %}facture{{ page.paginator.count|pluralize }}{% endif %}
-    </span>
-  </div>
+  {% include "backoffice/_facturation_nav.html" with actif='pieces' %}
 
   <div class="facturation-barre">
     <p class="formulaire__actions">
-      {% if onglet == 'devis' %}
-        <a class="lien-bouton lien-bouton--primaire" href="{% url 'backoffice:creer_devis' %}">Nouveau devis</a>
-      {% elif onglet == 'factures' %}
-        <a class="lien-bouton lien-bouton--primaire" href="{% url 'backoffice:creer_facture' %}">Nouvelle facture</a>
-      {% else %}
-        <span class="champ__aide">Un avoir se crée depuis une facture validée.</span>
-      {% endif %}
+      <a class="lien-bouton lien-bouton--primaire" href="{% url 'backoffice:creer_facture' %}">Nouvelle facture</a>
+      <a class="lien-bouton" href="{% url 'backoffice:creer_devis' %}">Nouveau devis</a>
     </p>
 
     <form method="get" class="formulaire-inline">
-      <input type="hidden" name="onglet" value="{{ onglet }}">
+      <label for="onglet">Afficher</label>
+      <select id="onglet" name="onglet">
+        <option value="tous">Tout</option>
+        <option value="factures"{% if onglet == 'factures' %} selected{% endif %}>Factures</option>
+        <option value="devis"{% if onglet == 'devis' %} selected{% endif %}>Devis</option>
+        <option value="avoirs"{% if onglet == 'avoirs' %} selected{% endif %}>Avoirs</option>
+      </select>
       <label for="statut">Statut</label>
       <select id="statut" name="statut">
         <option value="">Tous</option>
         {% for valeur, libelle in statuts %}
-          <option value="{{ valeur }}" {% if statut_courant == valeur %}selected{% endif %}>{{ libelle }}</option>
+          <option value="{{ valeur }}"{% if statut_courant == valeur %} selected{% endif %}>{{ libelle }}</option>
         {% endfor %}
       </select>
       <button type="submit" class="lien-bouton">Filtrer</button>
@@ -46,27 +40,37 @@
       <table class="tableau">
         <thead>
           <tr>
-            <th scope="col">{% if onglet == 'devis' %}Devis{% elif onglet == 'avoirs' %}Avoir{% else %}Facture{% endif %}</th>
+            <th scope="col">Pièce</th>
             <th scope="col">Client</th>
+            <th scope="col">Date</th>
             <th scope="col">Statut</th>
             <th scope="col" class="montant">Total TTC</th>
-            <th scope="col">Actions</th>
+            <th scope="col">PDF</th>
           </tr>
         </thead>
         <tbody>
           {% for obj in objets %}
             <tr>
-              <td>{{ obj }}</td>
+              {% if obj.type_piece %}
+                <td>
+                  <a href="{% url 'backoffice:editer_facture' pk=obj.pk %}">{{ obj.objet|default:obj.get_type_piece_display }}</a>
+                  <span class="ged-doc__desc">{{ obj.get_type_piece_display }}{% if obj.numero %} {{ obj.numero }}{% endif %}</span>
+                </td>
+              {% else %}
+                <td>
+                  <a href="{% url 'backoffice:editer_devis' pk=obj.pk %}">{{ obj.objet|default:"Devis" }}</a>
+                  <span class="ged-doc__desc">Devis{% if obj.numero %} {{ obj.numero }}{% endif %}</span>
+                </td>
+              {% endif %}
               <td>{{ obj.client }}</td>
+              <td>{{ obj.date|date:"d/m/Y" }}</td>
               <td><span class="badge badge--{{ obj.statut }}">{{ obj.get_statut_display }}</span></td>
               <td class="montant">{{ obj.total_ttc|floatformat:2 }} €</td>
               <td>
-                {% if onglet == 'devis' %}
-                  <a href="{% url 'backoffice:editer_devis' pk=obj.pk %}">{% if obj.statut == 'facture' %}Voir{% else %}Éditer{% endif %}</a>
-                  · <a href="{% url 'backoffice:telecharger_devis' pk=obj.pk %}">PDF</a>
-                {% else %}
-                  <a href="{% url 'backoffice:editer_facture' pk=obj.pk %}">{% if obj.statut == 'brouillon' %}Éditer{% else %}Voir{% endif %}</a>
-                  {% if obj.statut != 'brouillon' %}· <a href="{% url 'backoffice:telecharger_facture' pk=obj.pk %}">PDF</a>{% endif %}
+                {% if not obj.type_piece %}
+                  <a href="{% url 'backoffice:telecharger_devis' pk=obj.pk %}">PDF<span class="sr-only"> du devis {{ obj.numero }}</span></a>
+                {% elif obj.statut != 'brouillon' %}
+                  <a href="{% url 'backoffice:telecharger_facture' pk=obj.pk %}">PDF<span class="sr-only"> de {{ obj.numero }}</span></a>
                 {% endif %}
               </td>
             </tr>
@@ -80,17 +84,12 @@
       <div class="etat-vide__ico" aria-hidden="true">
         <svg class="ico" style="width: 2rem; height: 2rem"><use href="#ico-document-check"></use></svg>
       </div>
-      {% if onglet == 'devis' %}
-        <p class="etat-vide__titre">Aucun devis pour l'instant</p>
-        <p>Créez un premier devis pour le proposer à un client.</p>
-        <p class="etat-vide__actions"><a class="lien-bouton lien-bouton--primaire" href="{% url 'backoffice:creer_devis' %}">Nouveau devis</a></p>
-      {% elif onglet == 'avoirs' %}
-        <p class="etat-vide__titre">Aucun avoir</p>
-        <p>Un avoir s'émet depuis une facture validée, pour l'annuler ou la corriger.</p>
+      {% if onglet == 'tous' and not statut_courant %}
+        <p class="etat-vide__titre">Aucune facture ni devis pour l'instant</p>
+        <p>Commencez par un modèle si la même prestation revient souvent.</p>
       {% else %}
-        <p class="etat-vide__titre">Aucune facture</p>
-        <p>Créez votre première facture : elle recevra son numéro légal à la validation.</p>
-        <p class="etat-vide__actions"><a class="lien-bouton lien-bouton--primaire" href="{% url 'backoffice:creer_facture' %}">Nouvelle facture</a></p>
+        <p class="etat-vide__titre">Rien ne correspond à ce filtre</p>
+        <p><a href="{% url 'backoffice:facturation' %}">Tout afficher</a></p>
       {% endif %}
     </div>
   {% endif %}

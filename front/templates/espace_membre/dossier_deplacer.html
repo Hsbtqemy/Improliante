@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 
-{% block title %}Déplacer {{ dossier.nom }} — Fichiers{% endblock %}
+{% block title %}Déplacer {{ dossier.nom }} — Documents{% endblock %}
 
 {% block contenu %}
   <p><a href="{% url url_dossier pk=dossier.pk %}">← Retour au dossier</a></p>
   <header class="page-tete">
-    <span class="page-tete__eyebrow">Espace membre · Fichiers</span>
+    <span class="page-tete__eyebrow">Mon espace · Documents</span>
     <h1>Déplacer « {{ dossier.nom }} »</h1>
   </header>
 

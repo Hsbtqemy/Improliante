@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 
-{% block title %}Adhésions — Gestion{% endblock %}
+{% block title %}Cotisations — Gestion{% endblock %}
 
 {% block contenu %}
   <header class="page-tete">
-    <span class="page-tete__eyebrow">Gestion · Finances</span>
-    <h1>Adhésions</h1>
+    <span class="page-tete__eyebrow">Gestion</span>
+    <h1>Membres et cotisations</h1>
     <p class="page-tete__sous">
       Adhésions par saison. Une personne peut adhérer sans avoir de compte de
       connexion — créez-la à la volée au moment de saisir l'adhésion.
@@ -52,7 +52,7 @@
             {% include "backoffice/_th_tri.html" with cle="statut" libelle="Statut" %}
             {% include "backoffice/_th_tri.html" with cle="attendu" libelle="Attendu" classe="montant" %}
             {% include "backoffice/_th_tri.html" with cle="verse" libelle="Versé" classe="montant" %}
-            <th scope="col">Reçu fiscal</th>
+            {% if fonctions.module_recus %}<th scope="col">Reçu fiscal</th>{% endif %}
             <th scope="col">Actions</th>
           </tr>
         </thead>
@@ -65,6 +65,7 @@
               <td class="montant">{{ adhesion.montant_attendu|floatformat:2 }} €</td>
               <td class="montant">{{ adhesion.montant_verse|floatformat:2 }} €</td>
               {% with recus=adhesion.recus_fiscaux.all %}
+                {% if fonctions.module_recus %}
                 <td>
                   {% for recu in recus %}
                     <a href="{% url 'backoffice:telecharger_recu' recu.pk %}">Reçu {% if recu.est_annule %}annulé{% else %}émis{% endif %} ({{ recu.numero }})</a>
@@ -77,6 +78,7 @@
                     {% endif %}
                   {% endif %}
                 </td>
+                {% endif %}
                 <td>
                   <a href="{% url 'backoffice:editer_adhesion' adhesion.pk %}">Modifier</a>
                   {% comment %}
@@ -89,6 +91,8 @@
                       {% csrf_token %}
                       <button type="submit" class="bouton-texte">Supprimer</button>
                     </form>
+                  {% elif not fonctions.module_recus %}
+                    <span class="ged-doc__desc">Reçu fiscal émis</span>
                   {% endif %}
                 </td>
               {% endwith %}

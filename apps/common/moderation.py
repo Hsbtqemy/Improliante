@@ -1,10 +1,15 @@
-"""Services de transition du cycle de modération partagé.
+"""Services de publication des fiches (mixin `Moderation`).
 
-Le cycle `brouillon → proposé → publié / refusé` (mixin `Moderation`) est le
-même pour l'agenda, les spectacles et la gouvernance. Les transitions déclen-
-chées par l'auteur d'une fiche (un membre depuis son espace) sont centralisées
-ici plutôt que dupliquées dans chaque vue — CLAUDE.md règle 7 (« même logique
-réutilisée partout ») et « pas de logique métier dans les routes ».
+Depuis le 24 décembre 2026, un membre publie lui-même ses spectacles et ses
+dates : `brouillon → publié`, sans passage par le bureau. Le contrôle est **a
+posteriori** : chaque publication ou retouche lève `modifie_apres_publication`,
+la fiche apparaît dans « À faire », et le bureau la marque « vue » ou la retire
+en disant pourquoi (`refusé` + motif). Son auteur la corrige et la republie.
+
+L'état « proposé » ne s'atteint plus depuis l'espace membre. Il reste lisible
+pour les fiches déjà soumises : leur auteur peut les publier, le bureau aussi.
+
+Les transitions vivent ici plutôt que dans chaque vue — CLAUDE.md règle 7.
 """
 
 from __future__ import annotations
@@ -13,24 +18,12 @@ from django.utils import timezone
 
 from apps.common.models import Moderation
 
-# États dans lesquels l'auteur d'une fiche peut en modifier les champs.
-# Une fiche « proposée » attend le contrôle initial du bureau : elle reste
-# verrouillée côté auteur le temps de cette vérification. Une fiche « publiée »
-# reste éditable par son auteur (un spectacle évolue) : la retouche part en
-# ligne immédiatement et signale la fiche au bureau (contrôle a posteriori,
-# `signaler_modification_apres_publication`). Cf. CLAUDE.md règle 7.
-ETATS_MODIFIABLES_PAR_AUTEUR = frozenset(
+# États depuis lesquels l'auteur peut mettre sa fiche en ligne. La MODIFIER, il le
+# peut dans tous les états : plus rien n'attend le bureau.
+ETATS_PUBLIABLES_PAR_AUTEUR = frozenset(
     {
         Moderation.StatutModeration.BROUILLON,
-        Moderation.StatutModeration.REFUSE,
-        Moderation.StatutModeration.PUBLIE,
-    }
-)
-
-# États depuis lesquels l'auteur peut (re)soumettre la fiche à la validation.
-ETATS_SOUMISSIBLES = frozenset(
-    {
-        Moderation.StatutModeration.BROUILLON,
+        Moderation.StatutModeration.PROPOSE,
         Moderation.StatutModeration.REFUSE,
     }
 )
@@ -40,30 +33,35 @@ class TransitionModerationInvalide(Exception):
     """Transition demandée depuis un état qui ne l'autorise pas."""
 
 
-def peut_etre_edite_par_auteur(fiche: Moderation) -> bool:
-    """Vrai si l'auteur peut modifier les champs de cette fiche."""
-    return fiche.statut_moderation in ETATS_MODIFIABLES_PAR_AUTEUR
+def peut_etre_publie_par_auteur(fiche: Moderation) -> bool:
+    """Vrai si la fiche n'est pas en ligne et que son auteur peut l'y mettre."""
+    return fiche.statut_moderation in ETATS_PUBLIABLES_PAR_AUTEUR
 
 
-def peut_etre_soumis(fiche: Moderation) -> bool:
-    """Vrai si l'auteur peut soumettre la fiche à la validation du bureau."""
-    return fiche.statut_moderation in ETATS_SOUMISSIBLES
+def publier_par_auteur(fiche: Moderation) -> None:
+    """Met en ligne la fiche d'un membre, sans validation préalable.
 
-
-def soumettre_a_moderation(fiche: Moderation) -> None:
-    """Passe une fiche `brouillon`/`refusé` à `proposé`.
-
-    Efface le motif de refus précédent (nouvelle soumission = repartir propre).
-    Lève `TransitionModerationInvalide` si la fiche n'est pas dans un état
-    soumissible (déjà proposée, ou publiée).
+    Le drapeau `modifie_apres_publication` la signale au bureau, qui la regarde
+    après coup. `valide_par` est vidé : personne du bureau ne l'a encore vue.
+    Lève `TransitionModerationInvalide` si la fiche est déjà publiée.
     """
-    if not peut_etre_soumis(fiche):
-        raise TransitionModerationInvalide(
-            f"Une fiche au statut « {fiche.get_statut_moderation_display()} » "
-            "ne peut pas être soumise à la modération."
-        )
-    fiche.statut_moderation = Moderation.StatutModeration.PROPOSE
+    if not peut_etre_publie_par_auteur(fiche):
+        raise TransitionModerationInvalide("Cette fiche est déjà en ligne.")
+    fiche.statut_moderation = Moderation.StatutModeration.PUBLIE
     fiche.motif_refus = ""
+    fiche.valide_par = None
+    fiche.modifie_apres_publication = True
+    if fiche.date_publication is None:
+        fiche.date_publication = timezone.now()
+    fiche.save()
+
+
+def depublier_par_auteur(fiche: Moderation) -> None:
+    """Repasse en brouillon une fiche en ligne, à la demande de son auteur."""
+    if not fiche.est_publie:
+        raise TransitionModerationInvalide("Cette fiche n'est pas en ligne.")
+    fiche.statut_moderation = Moderation.StatutModeration.BROUILLON
+    fiche.modifie_apres_publication = False  # plus rien à regarder en ligne
     fiche.save()
 
 
@@ -92,7 +90,7 @@ def marquer_revu(fiche: Moderation, *, par) -> None:
 
 
 def valider(fiche: Moderation, *, par) -> None:
-    """Publie une fiche `proposée` (action du bureau).
+    """Publie une fiche `proposée` avant la publication directe (action du bureau).
 
     Enregistre le valideur et la date de publication. Lève
     `TransitionModerationInvalide` si la fiche n'est pas au statut « proposé ».
@@ -124,17 +122,24 @@ def publier(fiche: Moderation, *, par) -> None:
 
 
 def refuser(fiche: Moderation, *, par, motif: str) -> None:
-    """Refuse une fiche `proposée` avec un motif (action du bureau).
+    """Retire une fiche du site avec un motif (action du bureau).
 
-    Le motif est obligatoire : c'est lui que l'auteur verra pour corriger.
-    Lève `TransitionModerationInvalide` si la fiche n'est pas « proposée »,
-    `ValueError` si le motif est vide.
+    Vaut pour une fiche publiée par son auteur comme pour une fiche « proposée »
+    d'avant la publication directe. Le motif est obligatoire : c'est lui que
+    l'auteur verra pour corriger. Lève `TransitionModerationInvalide` depuis un
+    autre état, `ValueError` si le motif est vide.
     """
-    if fiche.statut_moderation != Moderation.StatutModeration.PROPOSE:
-        raise TransitionModerationInvalide("Seule une fiche « proposée » peut être refusée.")
+    if fiche.statut_moderation not in (
+        Moderation.StatutModeration.PROPOSE,
+        Moderation.StatutModeration.PUBLIE,
+    ):
+        raise TransitionModerationInvalide(
+            "Seule une fiche en ligne ou proposée peut être retirée."
+        )
     if not motif.strip():
-        raise ValueError("Un motif de refus est obligatoire.")
+        raise ValueError("Dites pourquoi vous retirez cette fiche : son auteur le lira.")
     fiche.statut_moderation = Moderation.StatutModeration.REFUSE
     fiche.valide_par = par
     fiche.motif_refus = motif.strip()
+    fiche.modifie_apres_publication = False
     fiche.save()

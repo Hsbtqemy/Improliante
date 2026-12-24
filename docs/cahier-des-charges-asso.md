@@ -51,9 +51,20 @@ Application web à deux faces partageant une même base de données :
 - Consultation des documents qui concernent le membre
 - Convocations aux AG + ordres du jour
 - Comptes-rendus
-- **Proposer un événement** (entre en modération)
+- **Publier une date** (en ligne tout de suite)
 - **Proposer un sujet** à discuter (entre en modération)
-- **Créer / éditer la fiche de son propre projet** (perso ou collectif), puis la soumettre (entre en modération)
+- **Créer / éditer la fiche de son propre projet** (perso ou collectif), et la publier
+
+> **Publication directe — décision du 24 décembre 2026.** Le membre publie ses
+> spectacles, ses dates et sa page sans validation préalable ; le bureau regarde
+> après coup et peut corriger ou retirer. Partout où ce document parle de
+> « proposer » un projet ou un événement et de le « valider », c'est cette
+> décision qui vaut.
+
+> **Fonctions en veille — même date.** L'association est petite : budget,
+> assemblées et reçus fiscaux restent dans l'application mais hors des menus,
+> jusqu'à ce que le bureau les active. Le compte-rendu d'AG s'écrit à part et se
+> dépose dans les documents de l'association.
 
 > **Règle de sécurité clé (IDOR)** : chaque écran de l'espace membre filtre **toujours** selon l'utilisateur connecté, jamais selon un identifiant fourni dans l'URL sans revérifier la propriété.
 
@@ -84,6 +95,7 @@ Application web à deux faces partageant une même base de données :
 
 - Éditeur sous forme de **formulaire** : client, date, lignes (désignation / quantité / prix unitaire / TVA) → calcul automatique HT / TVA / TTC.
 - **Lignes en ligne** (inline) dans le formulaire de la facture.
+- **Modèles** (décembre 2026) : objet, lignes et mentions qui reviennent, pour préremplir une facture ou un devis.
 - Un **devis transformable en facture** d'un clic.
 - **Numérotation des factures** : séquentielle, continue, sans trou, attribuée **à la validation** (pas au brouillon) — contrainte légale.
 - Mentions légales obligatoires (identité, dates, TVA le cas échéant).
@@ -143,7 +155,7 @@ Application web à deux faces partageant une même base de données :
 
 ### Modération (même logique que l'agenda)
 - `statut_modération` : `brouillon → proposé → publié` (ou `refusé`).
-- Un **membre porteur** peut **créer et éditer** la fiche de **son** projet perso/collectif, puis la soumet ; le bureau valide la mise en ligne.
+- Un **membre porteur** peut **créer et éditer** la fiche de **son** projet perso/collectif, puis la publie ; le bureau peut la corriger ou la retirer (voir §3.2).
 - Un membre ne peut éditer **que ses propres projets** (vérification d'autorisation par objet, anti-IDOR) — pas les productions de l'asso ni les projets des autres.
 - Le bureau crée directement et peut tout éditer.
 - `créé_par` / `validé_par`.
@@ -196,7 +208,7 @@ Spectacle / Projet
 
 | Question | Décision |
 |---|---|
-| Qui crée un événement ? | **Membres proposent, bureau valide** (modération) |
+| Qui crée un événement ? | **Membres publient, bureau regarde après coup** (voir §3.2) |
 | Événements privés ? | **Oui** : trois niveaux — **public / membres / interne** |
 | Affichage par défaut | **Les deux vues au choix** du visiteur (défaut adapté selon l'écran : liste sur mobile) |
 
@@ -217,8 +229,7 @@ Spectacle / Projet
 - Export **iCal / .ics**
 
 ### Règles
-- Le **membre propose**, le **bureau fixe la visibilité** à la validation.
-- **Notifications par e-mail** : au bureau à chaque proposition, au membre à la décision (pas de temps réel au départ).
+- Le **membre publie** et choisit entre public et membres ; « interne » reste au bureau.
 - Événements simples (une date = une entrée) en v1 ; récurrence = raffinement ultérieur.
 
 ---

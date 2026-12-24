@@ -1,15 +1,14 @@
 {% extends "base.html" %}
 
-{% block title %}Mon profil — L'Improliante{% endblock %}
+{% block title %}Ma page — L'Improliante{% endblock %}
 
 {% block contenu %}
   <header class="page-tete">
-    <span class="page-tete__eyebrow">Espace membre</span>
-    <h1>Mon profil</h1>
+    <span class="page-tete__eyebrow">Mon espace</span>
+    <h1>Ma page</h1>
     <p class="page-tete__sous">
       Ce que vous écrivez ici est un <strong>brouillon</strong> : votre page en ligne ne
-      change pas tant que vous n'avez pas publié. La visibilité de la page, elle, est
-      réglée par le bureau.
+      change pas tant que vous n'avez pas publié.
     </p>
   </header>
 
@@ -23,6 +22,11 @@
     reviendrait à annoncer un enregistrement que personne n'a fait.
   {% endcomment %}
   <p class="etat-publication">
+    {% if membre.visible_sur_site %}
+      <strong>Votre page est en ligne</strong> : <a href="{{ membre.get_absolute_url }}">la voir</a>.
+    {% else %}
+      <strong>Votre page n'est pas en ligne.</strong> Elle le sera quand vous publierez.
+    {% endif %}
     {% if brouillon.modifie_par %}
       Dernier enregistrement : {{ brouillon.date_modification|date:"j F Y, G\hi" }}.
     {% endif %}
@@ -168,13 +172,13 @@
       en ligne la version d'avant.
     {% endcomment %}
     <div class="formulaire__actions">
-      <button type="submit" name="action" value="enregistrer" class="lien-bouton lien-bouton--primaire">
+      <button type="submit" name="action" value="enregistrer" class="lien-bouton">
         Enregistrer le brouillon
       </button>
-      <button type="submit" name="action" value="publier" class="lien-bouton">
-        Publier les modifications
+      <button type="submit" name="action" value="publier" class="lien-bouton lien-bouton--primaire">
+        Publier
       </button>
-      <a class="lien-bouton lien-bouton--ghost" href="{% url 'espace_membre:apercu_ma_page' %}">
+      <a class="lien-bouton lien-bouton--discret" href="{% url 'espace_membre:apercu_ma_page' %}">
         Voir l'aperçu
       </a>
     </div>
@@ -189,9 +193,16 @@
     <form method="post" action="{% url 'espace_membre:abandonner_mon_brouillon' %}"
           class="formulaire__actions">
       {% csrf_token %}
-      <button type="submit" class="lien-bouton lien-bouton--ghost">
+      <button type="submit" class="lien-bouton lien-bouton--discret">
         Abandonner mes modifications et repartir de ma page en ligne
       </button>
+    </form>
+  {% endif %}
+
+  {% if membre.visible_sur_site %}
+    <form method="post" action="{% url 'espace_membre:masquer_ma_page' %}" class="formulaire__actions">
+      {% csrf_token %}
+      <button type="submit" class="lien-bouton lien-bouton--discret">Retirer ma page du site</button>
     </form>
   {% endif %}
 

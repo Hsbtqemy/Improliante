@@ -1,7 +1,7 @@
 """Vues du back-office (réservées au bureau).
 
-Ferme la boucle de modération : les membres proposent (espace membre), le
-bureau valide ou refuse ici. La logique de transition vit dans le service
+Les membres publient directement (espace membre) ; le bureau regarde après coup,
+et peut retirer une fiche. La logique de transition vit dans le service
 partagé `apps.common.moderation` ; ces vues ne font qu'orchestrer et donner
 un retour à l'utilisateur.
 """
@@ -15,7 +15,7 @@ from pathlib import PurePosixPath
 from django.contrib import messages
 from django.contrib.auth.models import Group
 from django.db import IntegrityError, transaction
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -64,9 +64,9 @@ from apps.common.moderation import (
 )
 from apps.common.pagination import paginer
 from apps.common.pdf import RenduPDFIndisponible
-from apps.documents.models import Document, Dossier
-from apps.documents.services import VersionPerimee
-from apps.facturation.models import Client, Devis, Facture
+from apps.documents.models import Document, Dossier, EnvoiBureau
+from apps.documents.services import VersionPerimee, marquer_envoi_traite
+from apps.facturation.models import Client, Devis, Facture, ModelePiece
 from apps.facturation.services import (
     AvoirNonDuplicable,
     DevisDejaFacture,
@@ -74,12 +74,15 @@ from apps.facturation.services import (
     FactureNonAvoirable,
     FactureNonPayable,
     ValidationRefusee,
+    annuler_facture,
     assurer_pdf_facture,
     creer_avoir,
     devis_deja_facture,
     dupliquer_facture,
     factures_impayees,
+    lignes_du_modele,
     marquer_payee,
+    modele_depuis_piece,
     numeroter_devis,
     pdf_de_devis,
     pdf_de_facture,
@@ -127,13 +130,16 @@ from .forms import (
     DevisForm,
     EvenementBureauForm,
     FactureForm,
+    FonctionsForm,
     IdentiteAssociationForm,
     InterventionFormSet,
     LigneDevisFormSet,
     LigneDistributionFormSet,
     LigneFactureFormSet,
+    LigneModeleFormSet,
     MembreForm,
     MembreRapideForm,
+    ModelePieceForm,
     PouvoirForm,
     PresenceForm,
     ProjetBureauForm,
@@ -170,62 +176,40 @@ def appliquer_tri(request, queryset, tris, defaut_order):
 
 @bureau_requis
 def tableau_de_bord(request):
-    """Accueil du back-office : compteurs des tâches en attente + accès rapides."""
-    projets_a_moderer = Spectacle.objects.filter(statut_moderation=Propose).count()
-    evenements_a_moderer = Evenement.objects.filter(statut_moderation=Propose).count()
-    a_revoir = (
-        Spectacle.objects.filter(modifie_apres_publication=True).count()
-        + Evenement.objects.filter(modifie_apres_publication=True).count()
-    )
+    """« À faire » : ce qui attend un geste du bureau, et ce qui arrive."""
+    fonctions = ParametresAssociation.load()
     contexte = {
-        "projets_a_moderer": projets_a_moderer,
-        "evenements_a_moderer": evenements_a_moderer,
-        "a_moderer": projets_a_moderer + evenements_a_moderer,
-        "a_revoir": a_revoir,
-        "factures_brouillon": Facture.objects.filter(
-            statut=Facture.Statut.BROUILLON, type_piece=Facture.TypePiece.FACTURE
-        ).count(),
-        "devis_a_suivre": Devis.objects.filter(
-            statut__in=[Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE]
-        ).count(),
-        "reunions_a_venir": Reunion.objects.filter(
-            statut=Reunion.Statut.CONVOQUEE, date__gte=timezone.now()
-        ).count(),
-        "en_attente": _fiches_en_attente(),
-        "echeances": _prochaines_echeances(),
+        "signaux": [signal for signal in _signaux(fonctions) if signal["nombre"]],
+        "envois": EnvoiBureau.objects.filter(traite_le=None)
+        .select_related("membre")
+        .order_by("date_envoi"),
+        "en_attente": _fiches_a_regarder(),
+        "en_retard": _en_retard(fonctions),
+        "echeances": _prochaines_echeances(fonctions),
+        # Les dossiers « transmis au bureau » d'avant l'envoi direct.
+        "anciens_dossiers": Dossier.objects.filter(
+            visibilite=Dossier.Visibilite.BUREAU, proprietaire__isnull=False
+        ).exists(),
     }
-    contexte["en_retard"] = _en_retard()
-    contexte["signaux"] = _signaux(contexte)
+    contexte["rien_a_faire"] = not any(
+        contexte[cle] for cle in ("signaux", "envois", "en_attente", "en_retard")
+    )
     return render(request, "backoffice/tableau_de_bord.html", contexte)
 
 
-def _signaux(contexte):
-    """Les compteurs du tableau de bord, chacun menant à son écran.
+def _signaux(fonctions):
+    """Les compteurs de « À faire », chacun menant à son écran.
 
-    Trois d'entre eux n'existaient nulle part alors que la donnée était déjà
-    là : `date_echeance` était saisie et imprimée sans jamais être comparée à
-    la date du jour, `Adhesion.EN_ATTENTE` n'était compté par personne, et les
-    messages de contact n'étaient lisibles que dans l'admin Django.
+    Ceux qui sont à zéro ne s'affichent pas : la page dit ce qu'il y a à faire, et
+    le rail garde les portes. Ce qui se traite sur la page même (documents reçus,
+    publications, retards) n'a pas de compteur. Une fonction en veille se tait.
 
-    Passer par une liste plutôt que par sept blocs de gabarit : un signal
-    s'ajoute en une ligne, et l'ordre — le plus urgent d'abord — se décide ici.
-    """
-    return [
-        {
-            "nombre": len(contexte["en_retard"]),
-            "label": "chose(s) en retard",
-            "detail": "factures échues, réunions à acter",
-            "url": reverse("backoffice:tableau_de_bord") + "#titre-retard",
-        },
-        {
-            "nombre": contexte["a_moderer"] + contexte["a_revoir"],
-            "label": "fiche(s) à traiter",
-            "detail": f"dont {contexte['a_revoir']} à revoir" if contexte["a_revoir"] else "",
-            "url": reverse("backoffice:file_moderation"),
-        },
+    Une liste plutôt que des blocs de gabarit : un signal s'ajoute en une ligne, et
+    l'ordre, le plus urgent d'abord, se décide ici."""
+    signaux = [
         {
             "nombre": MessageContact.objects.filter(traite=False).count(),
-            "label": "message(s) reçu(s) à traiter",
+            "label": "message(s) reçu(s) par le site",
             "url": reverse("backoffice:messages_contact"),
         },
         {
@@ -234,39 +218,52 @@ def _signaux(contexte):
             "url": reverse("backoffice:liste_adhesions"),
         },
         {
-            # `RecuFiscal.adhesion` existe : une cotisation payée sans reçu se
-            # déduit, et personne ne la déduisait. Un constat, pas une
-            # injonction — toutes ne donnent pas forcément lieu à un reçu.
-            # Un reçu annulé ne compte pas : il attend son remplaçant.
-            "nombre": Adhesion.objects.filter(statut=Adhesion.Statut.PAYEE)
-            .exclude(
-                pk__in=RecuFiscal.objects.filter(annule_le=None, adhesion__isnull=False).values(
-                    "adhesion"
-                )
-            )
-            .count(),
-            "label": "cotisation(s) payée(s) sans reçu fiscal",
-            "url": reverse("backoffice:liste_adhesions"),
-        },
-        {
-            "nombre": contexte["factures_brouillon"],
+            "nombre": Facture.objects.filter(
+                statut=Facture.Statut.BROUILLON, type_piece=Facture.TypePiece.FACTURE
+            ).count(),
             "label": "facture(s) en brouillon",
-            "url": f"{reverse('backoffice:facturation')}?onglet=factures",
+            "url": f"{reverse('backoffice:facturation')}?onglet=factures&statut=brouillon",
         },
         {
-            "nombre": contexte["devis_a_suivre"],
+            "nombre": Devis.objects.filter(
+                statut__in=[Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE]
+            ).count(),
             "label": "devis à suivre",
             "url": f"{reverse('backoffice:facturation')}?onglet=devis",
         },
-        {
-            "nombre": contexte["reunions_a_venir"],
-            "label": "réunion(s) à venir",
-            "url": reverse("backoffice:gouvernance_reunions"),
-        },
     ]
+    if fonctions.module_recus:
+        signaux.append(
+            {
+                # Un constat, pas une injonction : toutes les cotisations ne donnent
+                # pas lieu à un reçu. Un reçu annulé attend son remplaçant.
+                "nombre": Adhesion.objects.filter(statut=Adhesion.Statut.PAYEE)
+                .exclude(
+                    pk__in=RecuFiscal.objects.filter(annule_le=None, adhesion__isnull=False).values(
+                        "adhesion"
+                    )
+                )
+                .count(),
+                "label": "cotisation(s) payée(s) sans reçu fiscal",
+                "url": reverse("backoffice:liste_adhesions"),
+            }
+        )
+    return signaux
 
 
-def _en_retard(limite=6):
+@bureau_requis
+@require_POST
+def traiter_envoi(request, pk):
+    """« C'est traité » sur un document remis par un membre."""
+    envoi = get_object_or_404(EnvoiBureau, pk=pk)
+    if marquer_envoi_traite(envoi, par=request.user):
+        messages.success(request, f"« {envoi} » est traité. {envoi.membre} le voit de son côté.")
+    else:
+        messages.info(request, f"« {envoi} » était déjà traité.")
+    return redirect("backoffice:tableau_de_bord")
+
+
+def _en_retard(fonctions, limite=6):
     """Ce qui aurait dû être fait, nommé plutôt que compté.
 
     Deux sources, dérivables de données déjà là et que personne n'interrogeait :
@@ -278,6 +275,7 @@ def _en_retard(limite=6):
       n'a jamais été basculée en « tenue », donc pas de compte-rendu et pas de
       résolutions actées. L'application ne demandait jamais que les réunions
       `date >= maintenant` — celles d'avant tombaient dans un angle mort.
+      Seulement si la fonction « Assemblées » est active.
     """
     aujourdhui = timezone.localdate()
     maintenant = timezone.now()
@@ -295,6 +293,9 @@ def _en_retard(limite=6):
         for facture in factures_impayees()
         if facture.date_echeance and facture.date_echeance < aujourdhui
     ][:limite]
+    reunions = Reunion.objects.filter(statut=Reunion.Statut.CONVOQUEE, date__lt=maintenant)
+    if not fonctions.module_assemblees:
+        reunions = reunions.none()
     retards += [
         {
             "genre": "Réunion",
@@ -303,79 +304,52 @@ def _en_retard(limite=6):
             "quand": reunion.date.date(),
             "url": reverse("backoffice:gouvernance_reunion", args=[reunion.pk]),
         }
-        for reunion in Reunion.objects.filter(
-            statut=Reunion.Statut.CONVOQUEE, date__lt=maintenant
-        ).order_by("date")[:limite]
+        for reunion in reunions.order_by("date")[:limite]
     ]
     retards.sort(key=lambda r: r["quand"])
     return retards[:limite]
 
 
-def _fiches_en_attente(limite=6):
-    """Ce qui attend une décision du bureau, projets et événements mêlés.
-
-    Le tableau de bord montrait dix cartes qui rouvraient les entrées du rail :
-    la même navigation deux fois à l'écran. Il montre désormais l'état — ce qui
-    attend, ce qui arrive — et laisse la navigation au rail.
-    """
+def _fiches_a_regarder(limite=6):
+    """Ce que les membres ont publié ou retouché, spectacles et dates mêlés, le plus
+    ancien d'abord. Les fiches « proposées » datent d'avant la publication directe."""
     fiches = []
-    for objet in Spectacle.objects.filter(statut_moderation=Propose).order_by("date_modification")[
-        :limite
-    ]:
-        fiches.append(
+    for modele, genre, ecran in (
+        (Spectacle, "Spectacle", "backoffice:editer_projet"),
+        (Evenement, "Date", "backoffice:editer_evenement"),
+    ):
+        objets = modele.objects.filter(
+            Q(statut_moderation=Propose) | Q(modifie_apres_publication=True)
+        ).select_related("cree_par__membre")
+        fiches += [
             {
                 "titre": objet.titre,
-                "genre": "Projet",
-                "motif": "proposé",
+                "genre": genre,
+                "motif": "à publier"
+                if objet.statut_moderation == Propose
+                else f"par {objet.cree_par.nom_lisible}"
+                if objet.cree_par
+                else "retouché",
                 "quand": objet.date_modification,
+                "url": reverse(ecran, args=[objet.pk]),
             }
-        )
-    for objet in Evenement.objects.filter(statut_moderation=Propose).order_by("date_debut")[
-        :limite
-    ]:
-        fiches.append(
-            {
-                "titre": objet.titre,
-                "genre": "Événement",
-                "motif": "proposé",
-                "quand": objet.date_modification,
-            }
-        )
-    for objet in Spectacle.objects.filter(modifie_apres_publication=True).order_by(
-        "-date_modification"
-    )[:limite]:
-        fiches.append(
-            {
-                "titre": objet.titre,
-                "genre": "Projet",
-                "motif": "retouché après publication",
-                "quand": objet.date_modification,
-            }
-        )
-    for objet in Evenement.objects.filter(modifie_apres_publication=True).order_by(
-        "-date_modification"
-    )[:limite]:
-        fiches.append(
-            {
-                "titre": objet.titre,
-                "genre": "Événement",
-                "motif": "retouché après publication",
-                "quand": objet.date_modification,
-            }
-        )
+            for objet in objets.order_by("date_modification")[:limite]
+        ]
     fiches.sort(key=lambda f: f["quand"])
     return fiches[:limite]
 
 
-def _prochaines_echeances(limite=6):
-    """Réunions convoquées et dates publiées à venir, dans l'ordre du calendrier."""
+def _prochaines_echeances(fonctions, limite=6):
+    """Dates publiées à venir, et réunions convoquées si la fonction est active."""
     maintenant = timezone.now()
-    echeances = [
-        {"titre": r.titre, "genre": "Réunion", "quand": r.date}
-        for r in Reunion.objects.filter(
-            statut=Reunion.Statut.CONVOQUEE, date__gte=maintenant
-        ).order_by("date")[:limite]
-    ]
+    echeances = []
+    if fonctions.module_assemblees:
+        echeances += [
+            {"titre": r.titre, "genre": "Réunion", "quand": r.date}
+            for r in Reunion.objects.filter(
+                statut=Reunion.Statut.CONVOQUEE, date__gte=maintenant
+            ).order_by("date")[:limite]
+        ]
     echeances += [
         {"titre": e.titre, "genre": "Date", "quand": e.date_debut}
         for e in Evenement.objects.filter(
@@ -409,7 +383,7 @@ def finances(request):
 
 
 def _page_reglages(request, *, form_class, gabarit, vue_retour, formset_class=None):
-    """Une des trois pages de réglages. Toutes éditent le même singleton.
+    """Une des pages de réglages. Toutes éditent le même singleton.
 
     D'où `update_fields` : chaque écran n'écrit QUE ses propres colonnes. Un
     `save()` complet recopierait l'objet entier, et l'enregistrement d'une page
@@ -460,6 +434,17 @@ def parametres_contact(request):
         gabarit="backoffice/parametres_contact.html",
         vue_retour="backoffice:parametres_contact",
         formset_class=ContactPublicFormSet,
+    )
+
+
+@bureau_requis
+def parametres_fonctions(request):
+    """Fonctions affichées ou mises en veille (budget, assemblées, reçus)."""
+    return _page_reglages(
+        request,
+        form_class=FonctionsForm,
+        gabarit="backoffice/parametres_fonctions.html",
+        vue_retour="backoffice:parametres_fonctions",
     )
 
 
@@ -617,8 +602,8 @@ def liste_membres(request):
 def basculer_visibilite_membre(request, pk):
     """Publie/dépublie un membre sur le site public (bascule `visible_sur_site`).
 
-    C'est le bureau qui décide de l'affichage public : le membre ne peut pas se
-    publier lui-même (le champ n'est pas exposé dans « Mon profil »)."""
+    Le membre le fait aussi depuis « Ma page » (publication directe) ; le bureau
+    garde la main ici, pour accompagner ou pour retirer."""
     membre = get_object_or_404(Membre, pk=pk)
     membre.visible_sur_site = not membre.visible_sur_site
     membre.save(update_fields=["visible_sur_site", "date_modification"])
@@ -762,12 +747,13 @@ def ouvrir_acces_membre(request, pk):
 
 @bureau_requis
 def file_moderation(request):
-    """File du bureau : fiches à valider (proposées) et fiches publiées retouchées
-    par leur auteur, à revoir a posteriori (`modifie_apres_publication`)."""
+    """« Publications à regarder » : ce que les membres viennent de publier ou de
+    retoucher (`modifie_apres_publication`), et les fiches encore « proposées »
+    d'avant la publication directe."""
     projets = Spectacle.objects.filter(statut_moderation=Propose).order_by("date_modification")
     evenements = (
         Evenement.objects.filter(statut_moderation=Propose)
-        .select_related("cree_par")
+        .select_related("cree_par__membre")
         .order_by("date_debut")
     )
     projets_a_revoir = Spectacle.objects.filter(modifie_apres_publication=True).order_by(
@@ -775,7 +761,7 @@ def file_moderation(request):
     )
     evenements_a_revoir = (
         Evenement.objects.filter(modifie_apres_publication=True)
-        .select_related("cree_par")
+        .select_related("cree_par__membre")
         .order_by("-date_modification")
     )
     return render(
@@ -794,7 +780,7 @@ def file_moderation(request):
 @bureau_requis
 @require_POST
 def moderer_projet(request, pk):
-    """Valide ou refuse un projet proposé."""
+    """Publie un projet proposé, ou retire un projet du site."""
     projet = get_object_or_404(Spectacle, pk=pk)
     _appliquer_decision(request, projet, libelle="Le projet")
     return redirect("backoffice:file_moderation")
@@ -803,7 +789,7 @@ def moderer_projet(request, pk):
 @bureau_requis
 @require_POST
 def moderer_evenement(request, pk):
-    """Valide (en fixant la visibilité) ou refuse un événement proposé."""
+    """Publie une date proposée (en fixant sa visibilité), ou la retire du site."""
     evenement = get_object_or_404(Evenement, pk=pk)
     if request.POST.get("action") == "valider":
         visibilite = request.POST.get("visibilite", "")
@@ -822,7 +808,7 @@ def marquer_projet_revu(request, pk):
     """Le bureau acquitte une modification post-publication d'un projet."""
     projet = get_object_or_404(Spectacle, pk=pk)
     marquer_revu(projet, par=request.user)
-    messages.success(request, f"Le projet « {projet} » a été marqué comme revu.")
+    messages.success(request, f"Le projet « {projet} » est vu.")
     return redirect("backoffice:file_moderation")
 
 
@@ -832,7 +818,7 @@ def marquer_evenement_revu(request, pk):
     """Le bureau acquitte une modification post-publication d'un événement."""
     evenement = get_object_or_404(Evenement, pk=pk)
     marquer_revu(evenement, par=request.user)
-    messages.success(request, f"L'événement « {evenement} » a été marqué comme revu.")
+    messages.success(request, f"L'événement « {evenement} » est vu.")
     return redirect("backoffice:file_moderation")
 
 
@@ -845,7 +831,7 @@ def _appliquer_decision(request, fiche, *, libelle: str) -> None:
             messages.success(request, f"{libelle} « {fiche} » a été publié.")
         elif action == "refuser":
             refuser(fiche, par=request.user, motif=request.POST.get("motif", ""))
-            messages.success(request, f"{libelle} « {fiche} » a été refusé.")
+            messages.success(request, f"{libelle} « {fiche} » a été retiré du site.")
         else:
             messages.error(request, "Action inconnue.")
     except TransitionModerationInvalide as exc:
@@ -1207,31 +1193,56 @@ def servir_recu(recu: RecuFiscal):
 # --- Facturation ------------------------------------------------------------
 
 
+_ONGLETS_PIECES = ("tous", "devis", "factures", "avoirs")
+
+
+def _pieces(onglet, statut):
+    """Devis, factures et avoirs en une seule liste : brouillons d'abord, puis du
+    plus récent au plus ancien.
+
+    Fusion en Python plutôt qu'en SQL : deux tables aux statuts différents, et
+    quelques dizaines de pièces par an."""
+    pieces = []
+    if onglet in ("tous", "devis"):
+        pieces += Devis.objects.select_related("client").prefetch_related("lignes")
+    if onglet != "devis":
+        factures = Facture.objects.select_related("client").prefetch_related("lignes")
+        if onglet != "tous":
+            avoir = onglet == "avoirs"
+            factures = factures.filter(
+                type_piece=Facture.TypePiece.AVOIR if avoir else Facture.TypePiece.FACTURE
+            )
+        pieces += factures
+    if statut:
+        pieces = [piece for piece in pieces if piece.statut == statut]
+    pieces.sort(
+        key=lambda piece: (
+            piece.statut == "brouillon",
+            piece.date or timezone.localdate(piece.date_creation),
+            piece.pk,
+        ),
+        reverse=True,
+    )
+    return pieces
+
+
 @bureau_requis
 def facturation(request):
-    """Écran commercial unifié : **devis, factures et avoirs** sous un seul toit,
-    via des onglets (`?onglet=`). Les avoirs sont les factures de type « avoir »
-    (jusqu'ici noyées dans la liste des factures). Écran de **lecture** : la
-    création, l'édition, la validation (numérotation légale), le PDF et l'avoir
-    gardent leurs vues dédiées, atteintes depuis les lignes."""
-    onglet = request.GET.get("onglet", "factures")
+    """« Factures et devis » : toutes les pièces au même endroit, filtrables par
+    type (`?onglet=`) et par statut. Écran de lecture : chaque pièce s'ouvre sur sa
+    propre page."""
+    onglet = request.GET.get("onglet")
+    if onglet not in _ONGLETS_PIECES:
+        onglet = "tous"
+    statuts = {}
+    if onglet in ("tous", "devis"):
+        statuts |= dict(Devis.Statut.choices)
+    if onglet != "devis":
+        statuts |= dict(Facture.Statut.choices)
     statut = request.GET.get("statut")
-
-    if onglet == "devis":
-        objets = Devis.objects.select_related("client").all()
-        statuts = Devis.Statut.choices
-        if statut in Devis.Statut.values:
-            objets = objets.filter(statut=statut)
-    else:
-        if onglet not in ("factures", "avoirs"):
-            onglet = "factures"
-        type_piece = Facture.TypePiece.AVOIR if onglet == "avoirs" else Facture.TypePiece.FACTURE
-        objets = Facture.objects.select_related("client").filter(type_piece=type_piece)
-        statuts = Facture.Statut.choices
-        if statut in Facture.Statut.values:
-            objets = objets.filter(statut=statut)
-
-    page = paginer(request, objets)
+    if statut not in statuts:
+        statut = ""
+    page = paginer(request, _pieces(onglet, statut))
     return render(
         request,
         "backoffice/facturation.html",
@@ -1239,10 +1250,84 @@ def facturation(request):
             "onglet": onglet,
             "objets": page,
             "page": page,
-            "statuts": statuts,
+            "statuts": statuts.items(),
             "statut_courant": statut,
         },
     )
+
+
+# --- Modèles de devis et de factures ----------------------------------------
+
+
+@bureau_requis
+def liste_modeles(request):
+    """Les modèles, chacun utilisable en facture ou en devis."""
+    modeles = ModelePiece.objects.prefetch_related("lignes")
+    return render(request, "backoffice/modeles.html", {"modeles": modeles})
+
+
+@bureau_requis
+def creer_modele(request):
+    return _editer_modele(request, modele=ModelePiece())
+
+
+@bureau_requis
+def editer_modele(request, pk):
+    return _editer_modele(request, modele=get_object_or_404(ModelePiece, pk=pk))
+
+
+def _editer_modele(request, *, modele: ModelePiece):
+    form = ModelePieceForm(request.POST or None, instance=modele)
+    formset = LigneModeleFormSet(request.POST or None, instance=modele, prefix="lignes")
+    if request.method == "POST" and form.is_valid() and formset.is_valid():
+        with transaction.atomic():
+            formset.instance = form.save()
+            formset.save()
+            _renumeroter_lignes(formset)
+        messages.success(request, "Modèle enregistré.")
+        return redirect("backoffice:liste_modeles")
+    return render(
+        request,
+        "backoffice/modele_form.html",
+        {"form": form, "formset": formset, "modele": modele if modele.pk else None},
+    )
+
+
+@bureau_requis
+@require_POST
+def supprimer_modele(request, pk):
+    """Les pièces faites à partir du modèle n'y sont pas liées : rien d'autre ne bouge."""
+    modele = get_object_or_404(ModelePiece, pk=pk)
+    modele.delete()
+    messages.success(request, f"Modèle « {modele} » supprimé.")
+    return redirect("backoffice:liste_modeles")
+
+
+@bureau_requis
+@require_POST
+def garder_en_modele(request, genre, pk):
+    """« Enregistrer comme modèle », depuis une facture ou un devis."""
+    piece = get_object_or_404(Devis if genre == "devis" else Facture, pk=pk)
+    if isinstance(piece, Facture) and piece.type_piece == Facture.TypePiece.AVOIR:
+        raise Http404  # montants inversés : rien à réutiliser
+    modele = modele_depuis_piece(piece)
+    messages.success(request, "Modèle créé. Donnez-lui un nom parlant.")
+    return redirect("backoffice:editer_modele", pk=modele.pk)
+
+
+def _modele_demande(request) -> ModelePiece | None:
+    """Le modèle désigné par `?modele=` (absent ou illisible : aucun)."""
+    pk = request.GET.get("modele", "")
+    return ModelePiece.objects.filter(pk=pk).first() if pk.isdecimal() else None
+
+
+def _formset_prerempli(formset_cls, piece, modele):
+    """Formset d'une pièce, ses lignes reprises du modèle s'il y en a un."""
+    lignes = lignes_du_modele(modele) if modele else []
+    formset = formset_cls(instance=piece, prefix="lignes", initial=lignes)
+    if lignes:
+        formset.extra = len(lignes)
+    return formset
 
 
 @bureau_requis
@@ -1256,7 +1341,7 @@ def liste_factures(request):
 @bureau_requis
 def creer_facture(request):
     """Crée une facture (brouillon) avec ses lignes."""
-    return _editer_facture(request, facture=Facture())
+    return _editer_facture(request, facture=Facture(), modele=_modele_demande(request))
 
 
 @bureau_requis
@@ -1314,7 +1399,7 @@ def _renumeroter_lignes(formset):
             ordre += 1
 
 
-def _editer_facture(request, *, facture: Facture):
+def _editer_facture(request, *, facture: Facture, modele: ModelePiece | None = None):
     """En-tête + lignes (formset) d'une facture brouillon."""
     client_form = ClientForm(prefix="nouveau_client")
     client_nouveau = False
@@ -1329,7 +1414,7 @@ def _editer_facture(request, *, facture: Facture):
                 if facture.statut != Facture.Statut.BROUILLON:
                     messages.error(
                         request,
-                        f"La facture {facture} a été validée entre-temps : "
+                        f"La facture {facture} a été finalisée entre-temps : "
                         "vos modifications n'ont pas été enregistrées.",
                     )
                     return redirect("backoffice:editer_facture", pk=facture.pk)
@@ -1345,8 +1430,9 @@ def _editer_facture(request, *, facture: Facture):
                 return redirect("backoffice:editer_facture", pk=facture.pk)
             transaction.set_rollback(True)  # annule un client éventuellement créé
     else:
-        form = FactureForm(instance=facture)
-        formset = LigneFactureFormSet(instance=facture, prefix="lignes")
+        initial = {"objet": modele.objet, "mentions_legales": modele.mentions} if modele else None
+        form = FactureForm(instance=facture, initial=initial)
+        formset = _formset_prerempli(LigneFactureFormSet, facture, modele)
     return render(
         request,
         "backoffice/facture_form.html",
@@ -1356,6 +1442,7 @@ def _editer_facture(request, *, facture: Facture):
             "client_form": client_form,
             "client_nouveau": client_nouveau,
             "facture": facture if facture.pk else None,
+            "modeles": [] if facture.pk else ModelePiece.objects.all(),
         },
     )
 
@@ -1378,9 +1465,9 @@ def valider_facture_vue(request, pk):
     if request.method == "POST":
         try:
             valider_facture(facture)
-            messages.success(request, f"Facture {facture.numero} validée.")
+            messages.success(request, f"Facture finalisée sous le numéro {facture.numero}.")
         except FactureDejaValidee:
-            messages.info(request, f"La facture {facture} était déjà validée : rien n'a changé.")
+            messages.info(request, f"La facture {facture} était déjà finalisée : rien n'a changé.")
         except ValidationRefusee as exc:
             messages.error(request, str(exc))
         return redirect("backoffice:editer_facture", pk=facture.pk)
@@ -1453,10 +1540,27 @@ def creer_avoir_vue(request, pk):
     except FactureNonAvoirable as exc:
         messages.error(request, str(exc))
         return redirect("backoffice:editer_facture", pk=facture.pk)
-    messages.success(
-        request, "Avoir créé (brouillon). Vérifiez les lignes, puis validez pour le numéroter."
-    )
+    messages.success(request, "Avoir créé en brouillon. Ajustez les lignes, puis finalisez-le.")
     return redirect("backoffice:editer_facture", pk=avoir.pk)
+
+
+@bureau_requis
+def annuler_facture_vue(request, pk):
+    """Annulation d'une facture finalisée. GET explique, POST émet l'avoir."""
+    facture = get_object_or_404(Facture, pk=pk)
+    if request.method == "POST":
+        try:
+            avoir = annuler_facture(facture)
+        except (FactureNonAvoirable, ValidationRefusee) as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(
+                request, f"Facture {facture.numero} annulée par l'avoir {avoir.numero}."
+            )
+        return redirect("backoffice:editer_facture", pk=facture.pk)
+    if not facture.numero or facture.type_piece == Facture.TypePiece.AVOIR:
+        return redirect("backoffice:editer_facture", pk=facture.pk)
+    return render(request, "backoffice/facture_annuler.html", {"facture": facture})
 
 
 @bureau_requis
@@ -1474,8 +1578,7 @@ def dupliquer_facture_vue(request, pk):
         return redirect("backoffice:editer_facture", pk=facture.pk)
     messages.success(
         request,
-        "Copie créée en brouillon. Ajustez-la, puis validez-la pour lui "
-        "attribuer son propre numéro.",
+        "Copie créée en brouillon. Ajustez-la, puis finalisez-la.",
     )
     return redirect("backoffice:editer_facture", pk=copie.pk)
 
@@ -1519,7 +1622,7 @@ def liste_devis(request):
 @bureau_requis
 def creer_devis(request):
     """Crée un devis (brouillon) avec ses lignes ; numéro attribué à la création."""
-    return _editer_devis(request, devis=Devis())
+    return _editer_devis(request, devis=Devis(), modele=_modele_demande(request))
 
 
 @bureau_requis
@@ -1536,7 +1639,7 @@ def editer_devis(request, pk):
     return _editer_devis(request, devis=devis)
 
 
-def _editer_devis(request, *, devis: Devis):
+def _editer_devis(request, *, devis: Devis, modele: ModelePiece | None = None):
     client_form = ClientForm(prefix="nouveau_client")
     client_nouveau = False
     if request.method == "POST":
@@ -1555,8 +1658,11 @@ def _editer_devis(request, *, devis: Devis):
                 return redirect("backoffice:editer_devis", pk=devis.pk)
             transaction.set_rollback(True)  # annule un client éventuellement créé
     else:
-        form = DevisForm(instance=devis)
-        formset = LigneDevisFormSet(instance=devis, prefix="lignes")
+        initial = {} if devis.pk else {"date": timezone.localdate()}
+        if modele:
+            initial |= {"objet": modele.objet, "conditions": modele.mentions}
+        form = DevisForm(instance=devis, initial=initial)
+        formset = _formset_prerempli(LigneDevisFormSet, devis, modele)
     return render(
         request,
         "backoffice/devis_form.html",
@@ -1566,6 +1672,7 @@ def _editer_devis(request, *, devis: Devis):
             "client_form": client_form,
             "client_nouveau": client_nouveau,
             "devis": devis if devis.pk else None,
+            "modeles": [] if devis.pk else ModelePiece.objects.all(),
         },
     )
 
@@ -1596,7 +1703,7 @@ def transformer_devis(request, pk):
     except DevisDejaFacture as exc:
         messages.error(request, str(exc))
         return redirect("backoffice:editer_devis", pk=devis.pk)
-    messages.success(request, "Devis transformé en facture (brouillon). Complétez puis validez.")
+    messages.success(request, "Devis transformé en facture (brouillon). Complétez puis finalisez.")
     return redirect("backoffice:editer_facture", pk=facture.pk)
 
 
@@ -1614,10 +1721,9 @@ def telecharger_devis(request, pk):
 
 
 # --- Fichiers transmis au bureau -------------------------------------------
-# La GED (espace association) a fusionné dans l'explorateur « Fichiers » de
-# l'espace membre (branche Association, éditable par le bureau). Ne reste ici
-# que la vue transverse, en lecture seule, des dossiers que les membres
-# transmettent au bureau (visibilité BUREAU de leurs dossiers personnels).
+# Un membre remet désormais un document par `EnvoiBureau` (voir « À faire »). Ne
+# reste ici que la lecture des anciens dossiers « transmis au bureau » (visibilité
+# BUREAU de dossiers personnels), que « À faire » ne propose que s'il en existe.
 
 
 @bureau_requis

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Fonctions — Gestion{% endblock %}
+
+{% block contenu %}
+  <header class="page-tete">
+    <span class="page-tete__eyebrow">Gestion · Réglages</span>
+    <h1>Fonctions</h1>
+    <p class="page-tete__sous">
+      Cochez ce dont l'association se sert. Une fonction décochée quitte les menus,
+      mais rien n'est effacé : la recocher la ramène avec tout son contenu.
+    </p>
+  </header>
+
+  {% include "backoffice/_parametres_nav.html" %}
+
+  <form method="post" class="formulaire">
+    {% csrf_token %}
+    {% for champ in form %}
+      <div class="champ">
+        <div class="champ--case">
+          {{ champ }}
+          <label for="{{ champ.id_for_label }}">{{ champ.label|capfirst }}</label>
+        </div>
+        <span class="champ__aide" id="{{ champ.auto_id }}_helptext">{{ champ.help_text }}</span>
+      </div>
+    {% endfor %}
+    <div class="formulaire__actions">
+      <button type="submit" class="lien-bouton lien-bouton--primaire">Enregistrer</button>
+    </div>
+  </form>
+{% endblock %}

@@ -1,43 +1,58 @@
 {% extends "base.html" %}
 
-{% block title %}Fichiers — Espace membre{% endblock %}
+{% block title %}Documents — Espace membre{% endblock %}
 
 {% block contenu %}
   <header class="page-tete">
-    <span class="page-tete__eyebrow">Espace membre</span>
-    <h1>Fichiers</h1>
+    <span class="page-tete__eyebrow">Mon espace</span>
+    <h1>Documents</h1>
     <p class="page-tete__sous">
-      Vos fichiers rangés en quatre espaces : <strong>Perso</strong> (à vous seul),
-      <strong>Partagé</strong> (toute la troupe), <strong>Bureau</strong>
-      (transmis au bureau) et <strong>Association</strong> (documents officiels).
-      Vos <strong>reçus fiscaux</strong> sont listés en bas de page.
+      Deux endroits pour ranger, <strong>Association</strong> et <strong>Troupe</strong>,
+      et de quoi remettre un papier au bureau.
     </p>
   </header>
+
+  {% if peut_ecrire_espace %}
+    <div class="ged-barre">
+      <details class="ged-action"{% if depot_form.errors %} open{% endif %}>
+        <summary class="lien-bouton lien-bouton--primaire">
+          <svg class="ico" aria-hidden="true"><use href="#ico-document"></use></svg>
+          Déposer un document
+        </summary>
+        <form method="post" enctype="multipart/form-data" class="formulaire ged-action__form">
+          {% csrf_token %}
+          <input type="hidden" name="form_type" value="document" />
+          {% for field in depot_form %}{% include "_champ.html" with field=field %}{% endfor %}
+          <div class="formulaire__actions">
+            <button type="submit" class="lien-bouton lien-bouton--primaire">Déposer</button>
+          </div>
+        </form>
+      </details>
+      {% if membre %}
+        <details class="ged-action"{% if envoi_form.errors %} open{% endif %}>
+          <summary class="lien-bouton">
+            <svg class="ico" aria-hidden="true"><use href="#ico-enveloppe"></use></svg>
+            Envoyer un document au bureau
+          </summary>
+          <form method="post" enctype="multipart/form-data" class="formulaire ged-action__form">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="envoi" />
+            {% for field in envoi_form %}{% include "_champ.html" with field=field %}{% endfor %}
+            <div class="formulaire__actions">
+              <button type="submit" class="lien-bouton lien-bouton--primaire">Envoyer</button>
+            </div>
+          </form>
+        </details>
+      {% endif %}
+    </div>
+  {% endif %}
 
   <div class="ged-layout">
     {% include "espace_membre/_fichiers_arbre.html" %}
 
     <div class="ged-main">
-      <section aria-labelledby="t-perso" class="ged-branche">
-        <h2 id="t-perso" class="ged-section-titre">Perso <span class="ged-section-note">— à vous seul</span></h2>
-        {% include "espace_membre/_creer_dossier.html" with branche="perso" dossier_form=formulaires_dossier.perso %}
-        {% include "espace_membre/_fichiers_dossiers.html" with dossiers=perso_roots url_nom="espace_membre:dossier_membre" vide_titre="Aucun dossier perso" vide_txt="Créez un dossier privé pour vos propres fichiers." %}
-      </section>
-
-      <section aria-labelledby="t-partage" class="ged-branche">
-        <h2 id="t-partage" class="ged-section-titre">Partagé <span class="ged-section-note">— toute la troupe</span></h2>
-        {% include "espace_membre/_creer_dossier.html" with branche="partage" dossier_form=formulaires_dossier.partage %}
-        {% include "espace_membre/_fichiers_dossiers.html" with dossiers=partage_roots url_nom="espace_membre:dossier_commun" vide_titre="Aucun dossier partagé" vide_txt="Créez un dossier commun pour la troupe (affiches, musiques…)." %}
-      </section>
-
-      <section aria-labelledby="t-bureau" class="ged-branche">
-        <h2 id="t-bureau" class="ged-section-titre">Bureau <span class="ged-section-note">— transmis au bureau</span></h2>
-        {% include "espace_membre/_creer_dossier.html" with branche="bureau" dossier_form=formulaires_dossier.bureau %}
-        {% include "espace_membre/_fichiers_dossiers.html" with dossiers=bureau_roots url_nom="espace_membre:dossier_membre" vide_titre="Aucun dossier transmis" vide_txt="Créez un dossier pour transmettre des pièces au bureau (justificatifs…)." %}
-      </section>
-
       <section aria-labelledby="t-association" class="ged-branche">
-        <h2 id="t-association" class="ged-section-titre">Association <span class="ged-section-note">— documents officiels</span></h2>
+        <h2 id="t-association" class="ged-section-titre">Association <span class="ged-section-note">— documents officiels, rangés par le bureau</span></h2>
         {% if peut_ecrire_asso %}
           {# Bureau : arborescence éditable + documents non classés. #}
           {% include "espace_membre/_creer_dossier.html" with branche="association" dossier_form=formulaires_dossier.association %}
@@ -53,11 +68,57 @@
         {% endif %}
       </section>
 
+      <section aria-labelledby="t-partage" class="ged-branche">
+        <h2 id="t-partage" class="ged-section-titre">Troupe <span class="ged-section-note">— tout le monde lit et dépose</span></h2>
+        {% if membre %}{% include "espace_membre/_creer_dossier.html" with branche="partage" dossier_form=formulaires_dossier.partage %}{% endif %}
+        {% include "espace_membre/_fichiers_dossiers.html" with dossiers=partage_roots url_nom="espace_membre:dossier_commun" vide_titre="Rien dans la troupe pour l'instant" vide_txt="Affiches, musiques, textes… déposez ici ce qui sert à tout le monde." %}
+      </section>
+
+      {% if envois %}
+        <section aria-labelledby="t-envoi" class="ged-branche">
+          <h2 id="t-envoi" class="ged-section-titre">Envoyés au bureau <span class="ged-section-note">— visibles de vous et du bureau</span></h2>
+          <ul class="liste-etat">
+            {% for envoi in envois %}
+              <li class="liste-etat__ligne">
+                <span class="liste-etat__genre">{% if envoi.traite_le %}Traité{% else %}Envoyé{% endif %}</span>
+                <span class="liste-etat__titre"><a href="{% url 'espace_membre:telecharger_envoi' pk=envoi.pk %}">{{ envoi.titre }}</a></span>
+                <span class="liste-etat__note">
+                  {% if envoi.traite_le %}
+                    le {{ envoi.traite_le|date:"j F" }}
+                  {% elif peut_ecrire_espace %}
+                    <form method="post" action="{% url 'espace_membre:reprendre_envoi' pk=envoi.pk %}">
+                      {% csrf_token %}
+                      <button type="submit" class="bouton-texte">Reprendre<span class="sr-only"> « {{ envoi.titre }} »</span></button>
+                    </form>
+                  {% endif %}
+                </span>
+                <time class="liste-etat__quand" datetime="{{ envoi.date_envoi|date:"c" }}">{{ envoi.date_envoi|date:"d/m/Y" }}</time>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      {% if perso_roots %}
+        <section aria-labelledby="t-perso" class="ged-branche">
+          <h2 id="t-perso" class="ged-section-titre">Mes anciens dossiers <span class="ged-section-note">— à vous seul</span></h2>
+          {% include "espace_membre/_fichiers_dossiers.html" with dossiers=perso_roots url_nom="espace_membre:dossier_membre" %}
+        </section>
+      {% endif %}
+
+      {% if bureau_roots %}
+        <section aria-labelledby="t-bureau" class="ged-branche">
+          <h2 id="t-bureau" class="ged-section-titre">Anciens dossiers transmis <span class="ged-section-note">— visibles du bureau</span></h2>
+          {% include "espace_membre/_fichiers_dossiers.html" with dossiers=bureau_roots url_nom="espace_membre:dossier_membre" %}
+        </section>
+      {% endif %}
+
       {% comment %}
       Les reçus fiscaux ne sont pas des documents de la GED : ils sont émis par le
       bureau (app budget) et leur PDF est rendu à la demande. D'où une section à
-      part, en lecture seule, plutôt qu'une cinquième branche de l'arbre.
+      part, en lecture seule, et seulement si la fonction est active.
       {% endcomment %}
+      {% if fonctions.module_recus %}
       <section aria-labelledby="t-recus" class="ged-branche">
         <h2 id="t-recus" class="ged-section-titre">Reçus fiscaux <span class="ged-section-note">— émis à votre nom</span></h2>
         {% if recus %}
@@ -107,6 +168,7 @@
           </div>
         {% endif %}
       </section>
+      {% endif %}
     </div>
   </div>
 {% endblock %}

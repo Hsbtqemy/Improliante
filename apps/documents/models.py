@@ -149,3 +149,40 @@ class Document(Horodatage):
 
     def __str__(self) -> str:
         return f"{self.titre} (v{self.version})"
+
+
+class EnvoiBureau(models.Model):
+    """Un document qu'un membre remet au bureau (justificatif, contrat signé…).
+
+    Ce n'est pas une pièce de la GED : il arrive dans « À faire », le bureau le
+    télécharge, le range où il veut, puis le marque traité. Le membre suit l'état
+    depuis « Documents ». Lisible par lui et par le bureau, personne d'autre.
+    """
+
+    membre = models.ForeignKey(
+        "coeur.Membre",
+        on_delete=models.CASCADE,
+        related_name="envois_bureau",
+        verbose_name="membre",
+    )
+    titre = models.CharField("de quoi s'agit-il ?", max_length=200)
+    message = models.TextField("un mot pour le bureau", blank=True)
+    fichier = models.FileField("fichier", upload_to="envois/%Y/%m/", storage=StockagePrive)
+    date_envoi = models.DateTimeField("envoyé le", auto_now_add=True)
+    traite_le = models.DateTimeField("traité le", null=True, blank=True)
+    traite_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="traité par",
+    )
+
+    class Meta:
+        verbose_name = "envoi au bureau"
+        verbose_name_plural = "envois au bureau"
+        ordering = ["-date_envoi", "-id"]
+
+    def __str__(self) -> str:
+        return self.titre

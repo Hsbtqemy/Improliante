@@ -7,7 +7,7 @@
 
 {% block contenu %}
   <header class="page-tete">
-    <span class="page-tete__eyebrow">Gestion · Finances</span>
+    <span class="page-tete__eyebrow">Gestion</span>
     <h1>
       {% if devis %}Modifier le devis {{ devis.numero }}{% else %}Nouveau devis{% endif %}
     </h1>
@@ -15,6 +15,13 @@
       <p class="page-tete__sous">Statut : <span class="badge">{{ devis.get_statut_display }}</span></p>
     {% endif %}
   </header>
+
+  {% if modeles %}
+    <p class="page-tete__sous">
+      Partir d'un modèle :
+      {% for m in modeles %}<a href="?modele={{ m.pk }}">{{ m.nom }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}
+    </p>
+  {% endif %}
 
   <form method="post" class="formulaire">
     {% csrf_token %}
@@ -30,44 +37,11 @@
 
     {% include "backoffice/_nouveau_client.html" %}
 
-    <h2>Lignes</h2>
-    {{ formset.management_form }}
-    {% if formset.non_form_errors %}<div class="erreurs" role="alert">{{ formset.non_form_errors }}</div>{% endif %}
-    <div data-formset-lignes="lignes">
-      <div class="tableau-wrap">
-        <table class="tableau">
-          <thead>
-            <tr>
-              <th scope="col">Désignation</th>
-              <th scope="col">Qté</th>
-              <th scope="col">PU HT</th>
-              <th scope="col">TVA %</th>
-              <th scope="col">Retirer</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for ligne in formset %}
-              {% include "backoffice/_ligne_facturation.html" %}
-            {% endfor %}
-          </tbody>
-          <tfoot class="totaux">
-            <tr><th scope="row" colspan="4" class="totaux__label">Total HT</th><td class="montant" data-total-ht>—</td></tr>
-            <tr><th scope="row" colspan="4" class="totaux__label">TVA</th><td class="montant" data-total-tva>—</td></tr>
-            <tr class="totaux__ttc"><th scope="row" colspan="4" class="totaux__label">Total TTC</th><td class="montant" data-total-ttc>—</td></tr>
-          </tfoot>
-        </table>
-      </div>
-      <p>
-        <button type="button" class="lien-bouton" data-ajouter-ligne>+ Ajouter une ligne</button>
-      </p>
-      <script type="text/template" data-empty-form>
-        {% include "backoffice/_ligne_facturation.html" with ligne=formset.empty_form %}
-      </script>
-    </div>
+    {% include "backoffice/_lignes_piece.html" %}
 
     <div class="formulaire__actions">
       <button type="submit" class="lien-bouton lien-bouton--primaire">Enregistrer le devis</button>
-      <a class="lien-bouton" href="{% url 'backoffice:facturation' %}?onglet=devis">Retour à la liste</a>
+      <a class="lien-bouton" href="{% url 'backoffice:facturation' %}">Retour à la liste</a>
     </div>
   </form>
 
@@ -90,6 +64,11 @@
         <button type="submit" class="lien-bouton lien-bouton--primaire">Transformer en facture</button>
       </form>
     </section>
+
+    <form method="post" action="{% url 'backoffice:modele_depuis_devis' pk=devis.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="lien-bouton lien-bouton--discret">Enregistrer comme modèle</button>
+    </form>
   {% endif %}
 {% endblock %}
 

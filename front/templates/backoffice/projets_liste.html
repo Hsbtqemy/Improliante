@@ -1,19 +1,21 @@
 {% extends "base.html" %}
 
-{% block title %}Projets — Gestion{% endblock %}
+{% block title %}Spectacles — Gestion{% endblock %}
 
 {% block contenu %}
   <header class="page-tete">
-    <span class="page-tete__eyebrow">Gestion · Programmation</span>
-    <h1>Projets & spectacles</h1>
-    <p class="page-tete__sous">Créez et modifiez directement les projets de la compagnie (tous statuts).</p>
+    <span class="page-tete__eyebrow">Gestion</span>
+    <h1>Agenda et spectacles</h1>
+    <p class="page-tete__sous">Tous les spectacles, ceux des membres compris.</p>
   </header>
 
-  <p><a class="lien-bouton lien-bouton--primaire" href="{% url 'backoffice:creer_projet' %}">+ Nouveau projet</a></p>
+  {% include "backoffice/_programmation_nav.html" with actif='spectacles' %}
+
+  <p><a class="lien-bouton lien-bouton--primaire" href="{% url 'backoffice:creer_projet' %}">+ Nouveau spectacle</a></p>
 
   <form method="get" class="filtres" role="search">
     <p class="champ">
-      <label for="f-statut">Modération</label>
+      <label for="f-statut">Publication</label>
       <select id="f-statut" name="statut_moderation" onchange="this.form.submit()">
         <option value="">Tous</option>
         {% for v, lib in statuts %}<option value="{{ v }}" {% if v == statut_courant %}selected{% endif %}>{{ lib }}</option>{% endfor %}

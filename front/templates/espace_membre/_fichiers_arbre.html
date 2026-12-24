@@ -1,6 +1,6 @@
 {% comment %}
-Sommaire + arborescence des fichiers, en quatre branches (Perso / Partagé /
-Bureau / Association) suivies des reçus fiscaux.
+Sommaire + arborescence : Association, Troupe, puis les anciens dossiers
+personnels s'il en reste, et les reçus fiscaux si la fonction est active.
 Chaque en-tête de branche est un lien vers la section correspondante de la vue
 d'ensemble : depuis un dossier, il ramène à la page ; depuis la vue d'ensemble,
 il fait défiler jusqu'à la section. Les dossiers, eux, mènent à leur détail.
@@ -9,31 +9,32 @@ Attendu : `arbre_perso`, `arbre_partage`, `arbre_bureau`, `arbre_association`, `
 {% endcomment %}
 <details class="ged-tree" open>
   <summary class="ged-tree__resume">
-    <svg class="ico" aria-hidden="true"><use href="#ico-dossier"></use></svg> Fichiers
+    <svg class="ico" aria-hidden="true"><use href="#ico-dossier"></use></svg> Documents
   </summary>
-  <nav class="ged-tree__nav" aria-label="Sommaire des fichiers">
+  <nav class="ged-tree__nav" aria-label="Sommaire des documents">
     <a class="ged-tree__racine{% if not dossier_courant_id %} est-actif{% endif %}"
        href="{% url 'espace_membre:mes_fichiers' %}"
        {% if not dossier_courant_id %}aria-current="page"{% endif %}>Vue d'ensemble</a>
 
-    <a class="ged-tree__groupe" href="{% url 'espace_membre:mes_fichiers' %}#t-perso">Perso</a>
-    {% include "espace_membre/_arbre_groupe.html" with noeuds=arbre_perso url_nom="espace_membre:dossier_membre" %}
-
-    <a class="ged-tree__groupe" href="{% url 'espace_membre:mes_fichiers' %}#t-partage">Partagé</a>
-    {% include "espace_membre/_arbre_groupe.html" with noeuds=arbre_partage url_nom="espace_membre:dossier_commun" %}
-
-    <a class="ged-tree__groupe" href="{% url 'espace_membre:mes_fichiers' %}#t-bureau">Bureau</a>
-    {% include "espace_membre/_arbre_groupe.html" with noeuds=arbre_bureau url_nom="espace_membre:dossier_membre" %}
-
-    {% comment %}
-    L'en-tête est toujours là (la section existe pour tous) ; seule l'arborescence
-    des dossiers officiels reste réservée au bureau.
-    {% endcomment %}
+    {# L'arborescence des dossiers officiels reste réservée au bureau. #}
     <a class="ged-tree__groupe" href="{% url 'espace_membre:mes_fichiers' %}#t-association">Association</a>
     {% if arbre_association %}
       {% include "espace_membre/_arbre_groupe.html" with noeuds=arbre_association url_nom="espace_membre:dossier_association" %}
     {% endif %}
 
-    <a class="ged-tree__groupe" href="{% url 'espace_membre:mes_fichiers' %}#t-recus">Reçus fiscaux</a>
+    <a class="ged-tree__groupe" href="{% url 'espace_membre:mes_fichiers' %}#t-partage">Troupe</a>
+    {% include "espace_membre/_arbre_groupe.html" with noeuds=arbre_partage url_nom="espace_membre:dossier_commun" %}
+
+    {% if arbre_perso %}
+      <a class="ged-tree__groupe" href="{% url 'espace_membre:mes_fichiers' %}#t-perso">Mes anciens dossiers</a>
+      {% include "espace_membre/_arbre_groupe.html" with noeuds=arbre_perso url_nom="espace_membre:dossier_membre" %}
+    {% endif %}
+    {% if arbre_bureau %}
+      <a class="ged-tree__groupe" href="{% url 'espace_membre:mes_fichiers' %}#t-bureau">Anciens dossiers transmis</a>
+      {% include "espace_membre/_arbre_groupe.html" with noeuds=arbre_bureau url_nom="espace_membre:dossier_membre" %}
+    {% endif %}
+    {% if fonctions.module_recus %}
+      <a class="ged-tree__groupe" href="{% url 'espace_membre:mes_fichiers' %}#t-recus">Reçus fiscaux</a>
+    {% endif %}
   </nav>
 </details>

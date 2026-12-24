@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 
-{% block title %}{{ evenement.titre }} — Mes événements — L'Improliante{% endblock %}
+{% block title %}{{ evenement.titre }} — Mes spectacles et dates — L'Improliante{% endblock %}
 
 {% block contenu %}
   <header class="page-tete">
-    <span class="page-tete__eyebrow">Espace membre</span>
+    <span class="page-tete__eyebrow">Mon espace</span>
     <h1>{{ evenement.titre }}</h1>
     <p class="page-tete__sous">
       Statut :
       <span class="badge badge--{{ evenement.statut_moderation }}">
-        {{ evenement.get_statut_moderation_display }}
+        {{ evenement.etat_pour_auteur }}
       </span>
       · Visibilité : {{ evenement.get_visibilite_display }}
     </p>
@@ -17,13 +17,8 @@
 
   {% if evenement.statut_moderation == "refuse" and evenement.motif_refus %}
     <div class="message message--error" role="alert">
-      <strong>Refusé :</strong> {{ evenement.motif_refus }}
+      <strong>Retiré par le bureau :</strong> {{ evenement.motif_refus }}
     </div>
-  {% endif %}
-  {% if evenement.modifie_apres_publication %}
-    <p class="message message--info" role="status">
-      Vos dernières modifications sont en ligne ; le bureau les relira (contrôle a posteriori).
-    </p>
   {% endif %}
 
   <div class="fiche-spectacle__corps">
@@ -68,17 +63,21 @@
   <div class="formulaire__actions">
     {% if not peut_ecrire_espace %}
       <span class="carte-projet__meta">Votre adhésion a pris fin — cette fiche reste consultable.</span>
-    {% elif editable %}
+    {% else %}
       <a class="lien-bouton lien-bouton--primaire" href="{% url 'espace_membre:editer_evenement' pk=evenement.pk %}">
         Modifier
       </a>
-    {% else %}
-      <span class="carte-projet__meta">En cours de validation par le bureau — modification en pause.</span>
     {% endif %}
     {% if evenement.statut_moderation == "publie" and evenement.visibilite == "public" %}
       <a class="lien-bouton" href="{% url 'vitrine:evenement' evenement.pk %}">Voir sur le site</a>
     {% endif %}
+    {% if peut_ecrire_espace and evenement.statut_moderation == "publie" %}
+      <form method="post" action="{% url 'espace_membre:retirer_evenement' pk=evenement.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="lien-bouton">Retirer du site</button>
+      </form>
+    {% endif %}
   </div>
 
-  <p><a href="{% url 'espace_membre:mes_evenements' %}">← Retour à mes événements</a></p>
+  <p><a href="{% url 'espace_membre:mes_projets' %}">← Retour à mes spectacles et dates</a></p>
 {% endblock %}

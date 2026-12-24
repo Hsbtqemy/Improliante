@@ -28,7 +28,7 @@ from apps.agenda import services as agenda_services
 from apps.agenda.models import Evenement
 from apps.budget.models import RecuFiscal
 from apps.budget.services import assurer_pdf_recu
-from apps.coeur.models import BrouillonPageArtiste, champs_images_artiste
+from apps.coeur.models import BrouillonPageArtiste, ParametresAssociation, champs_images_artiste
 from apps.coeur.roles import est_bureau, peut_ecrire_espace_membre
 from apps.coeur.services import (
     abandonner_brouillon,
@@ -36,21 +36,23 @@ from apps.coeur.services import (
     brouillon_en_attente,
     definir_image,
     publier_page_artiste,
+    regler_visibilite_page,
     retirer_image,
     utilisateur_depuis_uidb64,
 )
 from apps.common.fiches import appliquer_images
 from apps.common.fichiers import reponse_fichier_prive
 from apps.common.moderation import (
-    peut_etre_edite_par_auteur,
-    peut_etre_soumis,
+    TransitionModerationInvalide,
+    depublier_par_auteur,
+    peut_etre_publie_par_auteur,
+    publier_par_auteur,
     signaler_modification_apres_publication,
-    soumettre_a_moderation,
 )
 from apps.common.pdf import RenduPDFIndisponible
 from apps.documents import services as documents_services
-from apps.documents.models import Document, Dossier
-from apps.documents.services import DossierNonVide
+from apps.documents.models import Document, Dossier, EnvoiBureau
+from apps.documents.services import DossierNonVide, EnvoiDejaTraite
 from apps.gouvernance import services as gouvernance_services
 from apps.gouvernance.models import Presence, Reunion
 from apps.medias.models import Media
@@ -61,9 +63,11 @@ from apps.vitrine.views import apercu_fiche_membre
 from .forms import (
     CoordonneesForm,
     DeplacerDossierForm,
+    DepotDocumentForm,
     DocumentAssociationForm,
     DocumentMembreForm,
     DossierCommunForm,
+    EnvoiBureauForm,
     EvenementMembreForm,
     LienReseauFormSet,
     NouvelleVersionForm,
@@ -188,8 +192,8 @@ def tableau_de_bord(request):
         # plus donner serait une impasse (SEC-05).
         peut_ecrire = peut_ecrire_espace_membre(request.user)
         convocations = []
-        projets_a_soumettre = []
-        if peut_ecrire:
+        brouillons = []
+        if peut_ecrire and ParametresAssociation.load().module_assemblees:
             convocations = list(
                 Reunion.objects.filter(
                     statut=Reunion.Statut.CONVOQUEE,
@@ -202,7 +206,8 @@ def tableau_de_bord(request):
                 .exclude(presences__membre=membre)
                 .order_by("date")
             )
-            projets_a_soumettre = list(
+        if peut_ecrire:
+            brouillons = list(
                 Spectacle.objects.filter(
                     porteurs=membre, statut_moderation=statut_mod.BROUILLON
                 ).order_by("titre")
@@ -215,9 +220,9 @@ def tableau_de_bord(request):
                 "projets": projets,
                 "evenements": evenements,
                 "convocations": convocations,
-                "projets_a_soumettre": projets_a_soumettre,
+                "brouillons": brouillons,
                 "adhesion_en_attente": adhesion_en_attente,
-                "rien_a_traiter": not (convocations or projets_a_soumettre or adhesion_en_attente),
+                "rien_a_traiter": not (convocations or brouillons or adhesion_en_attente),
             }
         )
     return render(request, "espace_membre/tableau_de_bord.html", contexte)
@@ -273,8 +278,9 @@ def mon_profil(request):
             formset.save()
 
             if request.POST.get("action") == "publier":
-                if publier_page_artiste(membre, par=request.user):
-                    messages.success(request, "Votre page publique est à jour.")
+                nouveau = publier_page_artiste(membre, par=request.user)
+                if regler_visibilite_page(membre, visible=True) or nouveau:
+                    messages.success(request, "Votre page est en ligne et à jour.")
                 else:
                     messages.info(
                         request, "Rien de neuf à publier : votre page en ligne dit déjà cela."
@@ -324,6 +330,18 @@ def abandonner_mon_brouillon(request):
         )
     else:
         messages.info(request, "Il n'y avait rien à abandonner.")
+    return redirect("espace_membre:mon_profil")
+
+
+@ecriture_requise
+@require_POST
+def masquer_ma_page(request):
+    """Le membre retire sa page du site. Son contenu reste, publier la ramène."""
+    membre = _membre_connecte(request)
+    if membre is None:
+        raise Http404
+    regler_visibilite_page(membre, visible=False)
+    messages.success(request, "Votre page n'est plus visible sur le site.")
     return redirect("espace_membre:mon_profil")
 
 
@@ -389,23 +407,63 @@ def image_de_brouillon(request, pk: int):
 
 @login_required
 def mes_projets(request):
-    """Liste des projets portés par le membre connecté (tous statuts confondus)."""
+    """« Mes spectacles et dates » : tout ce que le membre publie, sur un écran.
+
+    Anti-IDOR : les spectacles se filtrent par `porteurs`, les dates par
+    `cree_par` (un événement n'a pas de porteurs)."""
     membre = _membre_connecte(request)
-    projets = []
+    projets = Spectacle.objects.none()
     if membre is not None:
-        # anti-IDOR : on ne liste QUE les spectacles dont le membre est porteur.
         projets = Spectacle.objects.filter(porteurs=membre).order_by("-date_modification")
+    evenements = Evenement.objects.filter(cree_par=request.user).order_by("-date_debut")
     return render(
         request,
-        "espace_membre/mes_projets.html",
-        {"membre": membre, "projets": projets},
+        "espace_membre/mes_creations.html",
+        {"membre": membre, "projets": projets, "evenements": evenements},
     )
+
+
+@login_required
+def mes_evenements(request):
+    """Ancienne page dédiée : les dates vivent sur « Mes spectacles et dates ».
+    La route reste pour les liens et signets déjà distribués."""
+    return redirect(reverse("espace_membre:mes_projets") + "#t-dates")
+
+
+def _retirer_du_site(request, fiche, retour):
+    """Repasse en brouillon une fiche dont la propriété est DÉJÀ vérifiée."""
+    try:
+        depublier_par_auteur(fiche)
+    except TransitionModerationInvalide as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, f"« {fiche} » n'est plus en ligne. Il reste dans vos brouillons.")
+    return redirect(retour, pk=fiche.pk)
+
+
+@ecriture_requise
+@require_POST
+def retirer_projet(request, pk):
+    """L'auteur retire son spectacle du site (anti-IDOR par `porteurs`)."""
+    membre = _membre_connecte(request)
+    if membre is None:
+        raise Http404
+    projet = get_object_or_404(Spectacle, pk=pk, porteurs=membre)
+    return _retirer_du_site(request, projet, "espace_membre:voir_projet")
+
+
+@ecriture_requise
+@require_POST
+def retirer_evenement(request, pk):
+    """L'auteur retire sa date du site (anti-IDOR par `cree_par`)."""
+    evenement = get_object_or_404(Evenement, pk=pk, cree_par=request.user)
+    return _retirer_du_site(request, evenement, "espace_membre:voir_evenement")
 
 
 @page_d_ecriture
 def creer_projet(request):
-    """Création d'un projet par un membre : enregistré en brouillon, puis
-    éventuellement soumis à la modération (bouton « Soumettre »)."""
+    """Création d'un spectacle par un membre : gardé en brouillon, ou mis en ligne
+    aussitôt (bouton « Publier »)."""
     membre = _membre_connecte(request)
     if membre is None:
         messages.error(
@@ -421,11 +479,11 @@ def creer_projet(request):
             projet.save()  # pk nécessaire avant d'ajouter le M2M porteurs
             projet.porteurs.add(membre)
             appliquer_images(projet, form, request, spectacles_services)
-            if request.POST.get("action") == "soumettre":
-                soumettre_a_moderation(projet)
-                messages.success(request, "Projet créé et soumis à validation du bureau.")
+            if request.POST.get("action") == "publier":
+                publier_par_auteur(projet)
+                messages.success(request, "Votre spectacle est en ligne.")
             else:
-                messages.success(request, "Brouillon de projet enregistré.")
+                messages.success(request, "Brouillon enregistré.")
             return redirect("espace_membre:voir_projet", pk=projet.pk)
     else:
         form = ProjetMembreForm()
@@ -433,7 +491,7 @@ def creer_projet(request):
     return render(
         request,
         "espace_membre/projet_form.html",
-        {"form": form, "projet": None, "editable": True, "peut_soumettre": True},
+        {"form": form, "projet": None, "peut_publier": True},
     )
 
 
@@ -449,47 +507,34 @@ def voir_projet(request, pk):
     return render(
         request,
         "espace_membre/projet_detail.html",
-        {"projet": projet, "editable": peut_etre_edite_par_auteur(projet)},
+        {"projet": projet},
     )
 
 
 @page_d_ecriture
 def editer_projet(request, pk):
-    """Édition d'un projet du membre. La propriété est vérifiée par le filtre
-    `porteurs=membre` (anti-IDOR). L'auteur édite en brouillon, après refus et
-    **une fois publié** (un spectacle évolue) ; seule une fiche « proposée »
-    reste verrouillée le temps du contrôle initial du bureau. Une retouche d'une
-    fiche publiée part en ligne immédiatement et la signale au bureau."""
+    """Édition d'un spectacle du membre. La propriété est vérifiée par le filtre
+    `porteurs=membre` (anti-IDOR). L'auteur édite dans tous les états ; sur une
+    fiche en ligne, la retouche paraît immédiatement et la signale au bureau."""
     membre = _membre_connecte(request)
     if membre is None:
         messages.error(request, "Votre compte n'est pas rattaché à une fiche membre.")
         return redirect("espace_membre:tableau_de_bord")
 
     projet = get_object_or_404(Spectacle, pk=pk, porteurs=membre)
-    editable = peut_etre_edite_par_auteur(projet)
 
     if request.method == "POST":
-        if not editable:
-            messages.error(
-                request,
-                "Ce projet est en cours de validation par le bureau : il n'est plus modifiable ici.",
-            )
-            return redirect("espace_membre:voir_projet", pk=projet.pk)
         etait_publie = projet.est_publie
         form = ProjetMembreForm(request.POST, request.FILES, instance=projet)
         if form.is_valid():
             form.save()
             appliquer_images(projet, form, request, spectacles_services)
-            if request.POST.get("action") == "soumettre" and peut_etre_soumis(projet):
-                soumettre_a_moderation(projet)
-                messages.success(request, "Projet soumis à validation du bureau.")
-                return redirect("espace_membre:mes_projets")
-            if etait_publie:
+            if request.POST.get("action") == "publier" and peut_etre_publie_par_auteur(projet):
+                publier_par_auteur(projet)
+                messages.success(request, "Votre spectacle est en ligne.")
+            elif etait_publie:
                 signaler_modification_apres_publication(projet)
-                messages.success(
-                    request,
-                    "Modifications publiées. Le bureau en sera informé pour vérification.",
-                )
+                messages.success(request, "Modifications en ligne.")
             else:
                 messages.success(request, "Modifications enregistrées.")
             return redirect("espace_membre:voir_projet", pk=projet.pk)
@@ -502,32 +547,20 @@ def editer_projet(request, pk):
         {
             "form": form,
             "projet": projet,
-            "editable": editable,
-            "peut_soumettre": peut_etre_soumis(projet),
+            "peut_publier": peut_etre_publie_par_auteur(projet),
         },
     )
 
 
-# --- Événements proposés par le membre -------------------------------------
+# --- Dates du membre -------------------------------------
 # Propriété par `cree_par` (l'événement n'a pas de « porteurs ») : le filtre
 # `cree_par=request.user` est la garantie anti-IDOR.
 
 
-@login_required
-def mes_evenements(request):
-    """Liste des événements proposés par le membre connecté."""
-    evenements = Evenement.objects.filter(cree_par=request.user).order_by("-date_debut")
-    return render(
-        request,
-        "espace_membre/mes_evenements.html",
-        {"membre": _membre_connecte(request), "evenements": evenements},
-    )
-
-
 @page_d_ecriture
 def creer_evenement(request):
-    """Proposition d'un événement : enregistré en brouillon puis, au choix,
-    soumis à la modération. La visibilité reste fixée par le bureau."""
+    """Création d'une date par un membre : gardée en brouillon, ou mise en ligne
+    aussitôt (bouton « Publier »)."""
     membre = _membre_connecte(request)
     if membre is None:
         messages.error(
@@ -542,11 +575,11 @@ def creer_evenement(request):
             evenement.cree_par = request.user
             evenement.save()
             appliquer_images(evenement, form, request, agenda_services)
-            if request.POST.get("action") == "soumettre":
-                soumettre_a_moderation(evenement)
-                messages.success(request, "Événement créé et soumis à validation du bureau.")
+            if request.POST.get("action") == "publier":
+                publier_par_auteur(evenement)
+                messages.success(request, "Votre date est en ligne.")
             else:
-                messages.success(request, "Brouillon d'événement enregistré.")
+                messages.success(request, "Brouillon enregistré.")
             return redirect("espace_membre:voir_evenement", pk=evenement.pk)
     else:
         form = EvenementMembreForm(membre=membre)
@@ -554,7 +587,7 @@ def creer_evenement(request):
     return render(
         request,
         "espace_membre/evenement_form.html",
-        {"form": form, "evenement": None, "editable": True, "peut_soumettre": True},
+        {"form": form, "evenement": None, "peut_publier": True},
     )
 
 
@@ -570,44 +603,30 @@ def voir_evenement(request, pk):
     return render(
         request,
         "espace_membre/evenement_detail.html",
-        {"evenement": evenement, "editable": peut_etre_edite_par_auteur(evenement)},
+        {"evenement": evenement},
     )
 
 
 @page_d_ecriture
 def editer_evenement(request, pk):
-    """Édition d'un événement du membre. Propriété vérifiée par
-    `cree_par=request.user` (anti-IDOR). L'auteur édite en brouillon, après refus
-    et **une fois publié** (ajout de dates, de contexte, de visuels) ; seul l'état
-    « proposé » reste verrouillé le temps du contrôle initial du bureau. Une
-    retouche d'un événement publié part en ligne aussitôt et le signale au bureau."""
+    """Édition d'une date du membre. Propriété vérifiée par `cree_par=request.user`
+    (anti-IDOR). L'auteur édite dans tous les états ; sur une date en ligne, la
+    retouche paraît immédiatement et la signale au bureau."""
     membre = _membre_connecte(request)
     evenement = get_object_or_404(Evenement, pk=pk, cree_par=request.user)
-    editable = peut_etre_edite_par_auteur(evenement)
 
     if request.method == "POST":
-        if not editable:
-            messages.error(
-                request,
-                "Cet événement est en cours de validation par le bureau : "
-                "il n'est plus modifiable ici.",
-            )
-            return redirect("espace_membre:voir_evenement", pk=evenement.pk)
         etait_publie = evenement.est_publie
         form = EvenementMembreForm(request.POST, request.FILES, instance=evenement, membre=membre)
         if form.is_valid():
             form.save()
             appliquer_images(evenement, form, request, agenda_services)
-            if request.POST.get("action") == "soumettre" and peut_etre_soumis(evenement):
-                soumettre_a_moderation(evenement)
-                messages.success(request, "Événement soumis à validation du bureau.")
-                return redirect("espace_membre:mes_evenements")
-            if etait_publie:
+            if request.POST.get("action") == "publier" and peut_etre_publie_par_auteur(evenement):
+                publier_par_auteur(evenement)
+                messages.success(request, "Votre date est en ligne.")
+            elif etait_publie:
                 signaler_modification_apres_publication(evenement)
-                messages.success(
-                    request,
-                    "Modifications publiées. Le bureau en sera informé pour vérification.",
-                )
+                messages.success(request, "Modifications en ligne.")
             else:
                 messages.success(request, "Modifications enregistrées.")
             return redirect("espace_membre:voir_evenement", pk=evenement.pk)
@@ -620,8 +639,7 @@ def editer_evenement(request, pk):
         {
             "form": form,
             "evenement": evenement,
-            "editable": editable,
-            "peut_soumettre": peut_etre_soumis(evenement),
+            "peut_publier": peut_etre_publie_par_auteur(evenement),
         },
     )
 
@@ -748,13 +766,14 @@ def telecharger_document(request, pk):
     )
 
 
-# --- Fichiers : explorateur unifié (Perso / Partagé / Bureau / Association) -
-# Un seul explorateur, quatre branches :
-#   • Perso       : dossiers personnels privés (proprietaire=membre, visibilite=PRIVE) ;
-#   • Partagé     : espace commun collaboratif de la troupe (espace=COMMUN) ;
-#   • Bureau      : dossiers transmis au bureau (proprietaire=membre, visibilite=BUREAU) ;
-#   • Association : documents officiels de l'asso (espace=ASSOCIATION) — édition
-#                   réservée au bureau, lecture membre filtrée par confidentialité.
+# --- Documents : deux espaces, et un envoi au bureau -------------------------
+#   • Association : documents officiels (espace=ASSOCIATION) — rangés par le bureau,
+#                   lecture membre filtrée par confidentialité ;
+#   • Troupe      : espace commun collaboratif (espace=COMMUN) ;
+#   • Envoyer au bureau : `EnvoiBureau`, une pièce remise puis traitée.
+# Les anciennes branches « Perso » et « Bureau » (dossiers personnels) ne se créent
+# plus depuis le 24 décembre 2026. Celles qui existent restent affichées et
+# utilisables par leur propriétaire : on n'a rien effacé.
 # Un sous-dossier hérite de la branche de sa racine (cf. services). Anti-accès :
 # get_object_or_404 filtré par branche → un pk forgé d'une autre branche = 404.
 
@@ -783,14 +802,14 @@ def _qs_branche(membre, branche, *, racines=False):
     return base.filter(espace=PERSO, proprietaire=membre, visibilite=vis)
 
 
-# Les quatre branches de l'explorateur, dans l'ordre où la page les présente.
-BRANCHES_DOSSIER = ("perso", "partage", "bureau", "association")
+# Les branches où l'on crée encore un dossier, dans l'ordre de la page.
+BRANCHES_DOSSIER = ("association", "partage")
 
 
 def _form_dossier(branche="dossier", donnees=None):
     """Formulaire de création de dossier, aux id préfixés par sa branche.
 
-    La page « Fichiers » en rend QUATRE (une par branche), et l'écran d'un
+    La page « Documents » en rend DEUX (un par espace), et l'écran d'un
     dossier en rend un à côté du formulaire de téléversement, qui porte aussi un
     champ « description ». Sans préfixe distinct, toutes ces copies rendent les
     mêmes `id_nom` / `id_description` : un `label` cliqué envoie alors le focus
@@ -817,80 +836,153 @@ def _arbres_fichiers(membre, dossier_courant_id=None, *, avec_association=False)
     }
 
 
+def _deposer_document(form, par) -> None:
+    """Range un dépôt validé à la destination choisie dans `DepotDocumentForm`."""
+    destination = form.cleaned_data["destination"]
+    dossier, confidentialite = None, None
+    if destination == form.ASSO_MEMBRES:
+        confidentialite = Document.Confidentialite.MEMBRES
+    elif destination == form.ASSO_BUREAU:
+        confidentialite = Document.Confidentialite.PRIVE
+    elif destination == form.TROUPE:
+        dossier = documents_services.dossier_general_troupe()
+    else:
+        dossier = Dossier.objects.get(pk=destination.removeprefix("dossier-"), espace=COMMUN)
+    documents_services.televerser_fichier(
+        dossier,
+        titre=form.cleaned_data["titre"],
+        fichier=form.cleaned_data["fichier"],
+        par=par,
+        confidentialite=confidentialite,
+    )
+
+
+def _creer_dossier_racine(form, branche) -> None:
+    creer = (
+        documents_services.creer_dossier_association
+        if branche == "association"
+        else documents_services.creer_dossier_commun
+    )
+    creer(nom=form.cleaned_data["nom"], description=form.cleaned_data["description"])
+
+
 @ecriture_requise
 def mes_fichiers(request):
-    """Explorateur des fichiers : branches Perso / Partagé / Bureau / Association.
-    POST (`branche` + nom/description) crée un dossier racine dans la branche
-    (la création en Association est réservée au bureau)."""
+    """« Documents » : l'association, la troupe, et l'envoi au bureau.
+
+    Trois gestes POST, distingués par `form_type` : déposer un document, l'envoyer
+    au bureau, créer un dossier. L'espace Association n'est ouvert qu'au bureau."""
     membre = _membre_connecte(request)
     peut_ecrire_asso = est_bureau(request.user)
     # Le bureau (staff/superuser) peut ne pas avoir de fiche membre : on le laisse
-    # tout de même accéder à l'explorateur pour gérer la branche Association.
+    # tout de même accéder aux documents pour gérer l'espace Association.
     if membre is None and not peut_ecrire_asso:
         messages.error(request, "Votre compte n'est pas rattaché à une fiche membre.")
         return redirect("espace_membre:tableau_de_bord")
 
-    formulaires_dossier = {b: _form_dossier(b) for b in BRANCHES_DOSSIER}
+    geste = request.POST.get("form_type") if request.method == "POST" else None
     branche = request.POST.get("branche")
-    if request.method == "POST" and request.POST.get("form_type") == "dossier":
-        if branche == "association":
-            if not peut_ecrire_asso:
-                raise Http404  # création en Association réservée au bureau
-        elif membre is None:
-            raise Http404  # perso / partagé / bureau exigent une fiche membre
-        dossier_form = _form_dossier(branche or "perso", request.POST)
-        if branche in formulaires_dossier:
-            formulaires_dossier[branche] = dossier_form  # pour rendre ses erreurs
-        if dossier_form.is_valid():
-            nom = dossier_form.cleaned_data["nom"]
-            desc = dossier_form.cleaned_data["description"]
-            if branche == "partage":
-                documents_services.creer_dossier_commun(nom=nom, description=desc)
-            elif branche == "association":
-                documents_services.creer_dossier_association(nom=nom, description=desc)
-            else:
-                documents_services.creer_dossier_membre(
-                    membre,
-                    nom=nom,
-                    description=desc,
-                    visibilite=BUREAU if branche == "bureau" else PRIVE,
-                )
+
+    def donnees(nom):
+        return (request.POST, request.FILES) if geste == nom else (None, None)
+
+    depot_form = DepotDocumentForm(
+        *donnees("document"),
+        dans_la_troupe=membre is not None,
+        bureau=peut_ecrire_asso,
+        auto_id="id_depot_%s",
+    )
+    envoi_form = EnvoiBureauForm(*donnees("envoi"), auto_id="id_envoi_%s")
+    formulaires_dossier = {b: _form_dossier(b) for b in BRANCHES_DOSSIER}
+
+    if geste == "document" and depot_form.is_valid():
+        _deposer_document(depot_form, request.user)
+        messages.success(request, "Document déposé.")
+        return redirect("espace_membre:mes_fichiers")
+    if geste == "envoi":
+        if membre is None:
+            raise Http404  # un envoi vient d'un membre
+        if envoi_form.is_valid():
+            envoi_form.instance.membre = membre
+            envoi_form.save()
+            messages.success(request, "C'est envoyé. Le bureau le verra dans ses choses à faire.")
+            return redirect(reverse("espace_membre:mes_fichiers") + "#t-envoi")
+    if geste == "dossier":
+        if branche not in BRANCHES_DOSSIER:
+            raise Http404
+        if (branche == "association" and not peut_ecrire_asso) or (
+            branche == "partage" and membre is None
+        ):
+            raise Http404
+        formulaires_dossier[branche] = _form_dossier(branche, request.POST)
+        if formulaires_dossier[branche].is_valid():
+            _creer_dossier_racine(formulaires_dossier[branche], branche)
             messages.success(request, "Dossier créé.")
             return redirect("espace_membre:mes_fichiers")
 
-    # Branche Association : le bureau voit l'arborescence (dossiers) + les documents
+    # Espace Association : le bureau voit l'arborescence (dossiers) + les documents
     # non classés ; un membre n'a qu'une liste PLATE des documents qu'il peut lire
     # (filtrés par confidentialité — aucun nom de dossier officiel exposé).
+    association_docs = _documents_accessibles(request.user).select_related("dossier")
     if peut_ecrire_asso:
         association_roots = _annoter_nb_docs(_qs_branche(membre, "association", racines=True))
-        association_docs = (
-            _documents_accessibles(request.user).filter(dossier__isnull=True).order_by("titre")
-        )
+        association_docs = association_docs.filter(dossier__isnull=True)
     else:
         association_roots = Dossier.objects.none()
-        association_docs = (
-            _documents_accessibles(request.user).select_related("dossier").order_by("titre")
-        )
+
+    recus = RecuFiscal.objects.none()
+    if membre is not None and ParametresAssociation.load().module_recus:
+        recus = RecuFiscal.objects.filter(membre=membre).order_by("-date_versement", "-numero")
+
     contexte = {
-        "perso_roots": _annoter_nb_docs(_qs_branche(membre, "perso", racines=True)),
+        "membre": membre,
+        "depot_form": depot_form,
+        "envoi_form": envoi_form,
+        "envois": membre.envois_bureau.all() if membre is not None else [],
         "partage_roots": _annoter_nb_docs(_qs_branche(membre, "partage", racines=True)),
-        "bureau_roots": _annoter_nb_docs(_qs_branche(membre, "bureau", racines=True)),
         "association_roots": association_roots,
-        "association_docs": association_docs,
+        "association_docs": association_docs.order_by("titre"),
+        # D'avant les deux espaces : montrés seulement s'il en reste.
+        "perso_roots": _annoter_nb_docs(_qs_branche(membre, "perso", racines=True)),
+        "bureau_roots": _annoter_nb_docs(_qs_branche(membre, "bureau", racines=True)),
         "peut_ecrire_asso": peut_ecrire_asso,
         "formulaires_dossier": formulaires_dossier,
         "branche_active": branche,
         # Les reçus fiscaux ne sont pas des `Document` (ils vivent dans budget,
-        # avec leur PDF rendu à la demande) : ils forment leur propre section,
-        # en lecture seule, plutôt qu'une branche de l'arbre.
-        "recus": (
-            RecuFiscal.objects.filter(membre=membre).order_by("-date_versement", "-numero")
-            if membre is not None
-            else RecuFiscal.objects.none()
-        ),
+        # avec leur PDF rendu à la demande) : ils forment leur propre section.
+        "recus": recus,
     }
     contexte.update(_arbres_fichiers(membre, avec_association=peut_ecrire_asso))
     return render(request, "espace_membre/mes_fichiers.html", contexte)
+
+
+@login_required
+def telecharger_envoi(request, pk):
+    """Sert une pièce remise au bureau : à son auteur et au bureau seulement.
+    404 sinon, sans révéler l'existence de l'envoi (anti-IDOR)."""
+    envois = EnvoiBureau.objects.all()
+    if not est_bureau(request.user):
+        envois = envois.filter(membre__user=request.user)
+    envoi = get_object_or_404(envois, pk=pk)
+    extension = PurePosixPath(envoi.fichier.name).suffix
+    return reponse_fichier_prive(envoi.fichier, nom_telechargement=f"{envoi.titre}{extension}")
+
+
+@ecriture_requise
+@require_POST
+def reprendre_envoi(request, pk):
+    """Le membre reprend un document envoyé par erreur, tant qu'il n'est pas traité."""
+    membre = _membre_connecte(request)
+    if membre is None:
+        raise Http404
+    envoi = get_object_or_404(EnvoiBureau, pk=pk, membre=membre)
+    try:
+        documents_services.retirer_envoi(envoi)
+    except EnvoiDejaTraite as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, "Envoi repris : le bureau ne le voit plus.")
+    return redirect(reverse("espace_membre:mes_fichiers") + "#t-envoi")
 
 
 @ecriture_requise

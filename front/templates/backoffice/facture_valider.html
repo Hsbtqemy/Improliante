@@ -11,12 +11,12 @@
   l'annoncer.
 {% endcomment %}
 
-{% block title %}Valider la facture (brouillon #{{ facture.pk }}) — Gestion{% endblock %}
+{% block title %}Finaliser la facture — Gestion{% endblock %}
 
 {% block contenu %}
   <header class="page-tete">
-    <span class="page-tete__eyebrow">Gestion · Finances</span>
-    <h1>Valider et numéroter</h1>
+    <span class="page-tete__eyebrow">Gestion</span>
+    <h1>Finaliser la facture</h1>
     <p class="page-tete__sous">
       {{ facture.get_type_piece_display }} · {{ facture.client }}
       {% if facture.objet %}· {{ facture.objet }}{% endif %}
@@ -26,10 +26,8 @@
   </header>
 
   <p class="carte-projet__meta">
-    L'émission attribue un <strong>numéro légal définitif</strong>, pris dans une série
-    continue : elle ne s'annule pas et ne se renumérote pas. Une erreur découverte ensuite
-    se corrige par un avoir. Ce récapitulatif montre ce qui est <strong>enregistré</strong> —
-    si vous veniez de modifier le formulaire sans l'enregistrer, revenez au brouillon.
+    Voici la facture telle qu'elle est <strong>enregistrée</strong>. En confirmant, elle reçoit
+    son numéro et ne se modifie plus. Une erreur découverte ensuite se corrige en l'annulant.
   </p>
 
   <div class="tableau-wrap">
@@ -67,7 +65,7 @@
 
   {% if not facture.lignes.all %}
     <p class="champ__erreur" role="alert">
-      Une facture sans ligne ne peut pas être émise : ajoutez au moins une ligne au brouillon.
+      Une facture sans ligne ne peut pas être finalisée : ajoutez au moins une ligne au brouillon.
     </p>
   {% endif %}
 
@@ -75,7 +73,7 @@
     {% if facture.lignes.all %}
       <form method="post" action="{% url 'backoffice:valider_facture' pk=facture.pk %}">
         {% csrf_token %}
-        <button type="submit" class="lien-bouton lien-bouton--primaire">Confirmer et numéroter</button>
+        <button type="submit" class="lien-bouton lien-bouton--primaire">Finaliser</button>
       </form>
     {% endif %}
     <a class="lien-bouton" href="{% url 'backoffice:editer_facture' pk=facture.pk %}">Revenir au brouillon</a>
