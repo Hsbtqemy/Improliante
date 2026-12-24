@@ -1228,7 +1228,7 @@ def _gabarits():
 
 
 def test_un_tableau_lu_en_fiches_nomme_chaque_valeur():
-    """Sous 48rem, l'en-tête d'un `tableau--fiches` disparaît : sans
+    """À l'étroit, l'en-tête d'un `tableau--fiches` disparaît : sans
     `data-label`, une cellule deviendrait un chiffre ou un mot sans légende."""
     import re
 
