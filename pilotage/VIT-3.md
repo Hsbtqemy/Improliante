@@ -33,6 +33,17 @@ statut: interrompu
 - [x] Fonte préchargée dans `base.html`
 - [ ] Vérifier au DevTools que le CLS des pages à gros titre reste à 0 : la police de repli porte `size-adjust` et `ascent-override`, calculés mais non mesurés dans un navigateur
 
+### Audit impeccable du 24 décembre 2026 (81 pages, 13/20)
+- [x] Affiches et portraits en carte étirés à 1200 px : `height: auto`, et un test pour toute classe passée à `_image.html`
+- [x] Textes d'accent illisibles en mode sombre sur 58 pages : 0 écart AA remesuré sur les 81 pages, et sur huit pages avec les dix-huit palettes, en clair et en sombre
+- [x] « Finaliser la facture » : le total tient à l'écran à 390 px
+- [ ] « Couleurs du site » ne recouvre plus la case de consentement de la page Contact à l'ouverture
+- [ ] Le voile des portraits « À la une » couvre toute la largeur du panneau, les noms alignés en bas
+- [ ] Les tableaux qui défilent (bilan, facture) s'atteignent au clavier
+- [ ] Sur 390 px, les actions des tableaux de gestion sont visibles sans défilement latéral
+- [ ] À 320 px avec texte maximal et espacement, agenda, accueil membre et Documents ne débordent pas
+- [ ] Le bureau emploie les mots des menus : spectacle, date, cotisation
+
 ### Vérifications
 - [ ] Contrôler le rendu des titres longs sur 375 px (« Politique de confidentialité », titres de spectacles)
 - [ ] Regarder à l'écran les dix-huit palettes en mode sombre : le test mesure la couleur, pas la lisibilité d'ensemble
