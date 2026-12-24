@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}Annuler la facture {{ facture.numero }} — Gestion{% endblock %}
+
+{% block contenu %}
+  <header class="page-tete">
+    <span class="page-tete__eyebrow">Gestion</span>
+    <h1>Annuler la facture {{ facture.numero }} ?</h1>
+    <p class="page-tete__sous">{{ facture.client }} · {{ facture.total_ttc|floatformat:2 }} € TTC</p>
+  </header>
+
+  <p>
+    La facture reste dans l'historique, marquée « Annulée », et un avoir du même montant
+    est émis : c'est le document à envoyer au client. Cette étape ne se défait pas.
+  </p>
+
+  <div class="formulaire__actions">
+    <form method="post">
+      {% csrf_token %}
+      <button type="submit" class="lien-bouton lien-bouton--primaire">Annuler la facture</button>
+    </form>
+    <a class="lien-bouton" href="{% url 'backoffice:editer_facture' pk=facture.pk %}">Garder la facture</a>
+  </div>
+{% endblock %}

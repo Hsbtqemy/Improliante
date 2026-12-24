@@ -1,80 +1,90 @@
 {% extends "base.html" %}
 
-{% block title %}Vue d'ensemble — Gestion{% endblock %}
+{% block title %}À faire — Gestion{% endblock %}
 
-{% comment %}
-  « Vue d'ensemble » et non « Tableau de bord » : l'espace membre a le sien, et
-  deux entrées de rail portant le même mot ne se distinguaient que par leur
-  groupe — or ce groupe a disparu (voir `_nav_espace.html`).
-{% endcomment %}
 {% block contenu %}
   <header class="page-tete">
     <span class="page-tete__eyebrow">Gestion</span>
-    <h1>Vue d'ensemble</h1>
-    <p class="page-tete__sous">Ce qui demande une action, et ce qui vient.</p>
+    <h1>À faire</h1>
+    <p class="page-tete__sous">
+      {% if rien_a_faire %}Rien n'attend pour l'instant.{% else %}Ce qui attend un geste du bureau.{% endif %}
+    </p>
   </header>
 
   {% comment %}
-    Une liste plutôt que sept blocs : un signal s'ajoute côté vue, l'ordre s'y
-    décide aussi. Un compteur à zéro reste affiché — il porte le chemin vers son
-    écran — mais s'efface visuellement pour que l'œil tombe sur ce qui réclame
-    quelque chose.
+    Seulement ce qui réclame quelque chose : un compteur à zéro n'est pas une tâche,
+    et le chemin vers son écran est déjà dans le rail.
   {% endcomment %}
-  <ul class="tuiles" aria-label="Ce qui demande une action">
-    {% for signal in signaux %}
-      <li>
-        <a class="tuile{% if not signal.nombre %} tuile--calme{% endif %}" href="{{ signal.url }}">
-          <span class="tuile__nombre">{{ signal.nombre }}</span>
-          <span class="tuile__label">{{ signal.label }}</span>
-          {% if signal.detail %}<small class="tuile__detail">{{ signal.detail }}</small>{% endif %}
-        </a>
-      </li>
-    {% endfor %}
-  </ul>
+  {% if signaux %}
+    <ul class="tuiles" aria-label="Ce qui demande une action">
+      {% for signal in signaux %}
+        <li>
+          <a class="tuile" href="{{ signal.url }}">
+            <span class="tuile__nombre">{{ signal.nombre }}</span>
+            <span class="tuile__label">{{ signal.label }}</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
 
-  {% comment %}
-    Ici vivaient deux grilles de cartes — « Modules » et « Réglages » — qui
-    rouvraient dix entrées déjà présentes dans le rail : sept des huit liens de
-    la page y figuraient à l'identique. Le tableau de bord montre maintenant
-    l'ÉTAT (ce qui attend, ce qui arrive) et laisse les portes au rail.
-  {% endcomment %}
-
-  <section aria-labelledby="titre-retard">
-    <h2 id="titre-retard">En retard</h2>
-    {% if en_retard %}
-      <ul class="liste-etat">
-        {% for retard in en_retard %}
-          <li class="liste-etat__ligne">
-            <span class="liste-etat__genre">{{ retard.genre }}</span>
-            <span class="liste-etat__titre"><a href="{{ retard.url }}">{{ retard.titre }}</a></span>
-            <span class="liste-etat__note">{{ retard.motif }}</span>
-            <time class="liste-etat__quand" datetime="{{ retard.quand|date:"c" }}">{{ retard.quand|date:"d/m/Y" }}</time>
+  {% if envois %}
+    <section aria-labelledby="titre-envois">
+      <h2 id="titre-envois">Documents reçus</h2>
+      <ul class="liste-projets">
+        {% for envoi in envois %}
+          <li class="carte-projet">
+            <h3 class="carte-projet__titre">{{ envoi.titre }}</h3>
+            <p class="carte-projet__meta">
+              Envoyé par {{ envoi.membre }} le
+              <time datetime="{{ envoi.date_envoi|date:"c" }}">{{ envoi.date_envoi|date:"j F Y" }}</time>
+            </p>
+            {% if envoi.message %}<p>{{ envoi.message|linebreaksbr }}</p>{% endif %}
+            <div class="formulaire__actions">
+              <a class="lien-bouton" href="{% url 'espace_membre:telecharger_envoi' pk=envoi.pk %}">Télécharger<span class="sr-only"> « {{ envoi.titre }} »</span></a>
+              <form method="post" action="{% url 'backoffice:traiter_envoi' pk=envoi.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="lien-bouton lien-bouton--primaire">C'est traité<span class="sr-only"> : « {{ envoi.titre }} »</span></button>
+              </form>
+            </div>
           </li>
         {% endfor %}
       </ul>
-    {% else %}
-      <p>Rien n'est en retard.</p>
-    {% endif %}
-  </section>
+    </section>
+  {% endif %}
 
-  <section aria-labelledby="titre-attente">
-    <h2 id="titre-attente">En attente d'une décision</h2>
-    {% if en_attente %}
+  {% if en_retard %}
+    <section aria-labelledby="titre-retard">
+      <h2 id="titre-retard">En retard</h2>
+        <ul class="liste-etat">
+          {% for retard in en_retard %}
+            <li class="liste-etat__ligne">
+              <span class="liste-etat__genre">{{ retard.genre }}</span>
+              <span class="liste-etat__titre"><a href="{{ retard.url }}">{{ retard.titre }}</a></span>
+              <span class="liste-etat__note">{{ retard.motif }}</span>
+              <time class="liste-etat__quand" datetime="{{ retard.quand|date:"c" }}">{{ retard.quand|date:"d/m/Y" }}</time>
+            </li>
+          {% endfor %}
+        </ul>
+    </section>
+  {% endif %}
+
+  {% if en_attente %}
+    <section aria-labelledby="titre-attente">
+      <h2 id="titre-attente">Publications à regarder</h2>
       <ul class="liste-etat">
         {% for fiche in en_attente %}
           <li class="liste-etat__ligne">
             <span class="liste-etat__genre">{{ fiche.genre }}</span>
-            <span class="liste-etat__titre">{{ fiche.titre }}</span>
+            <span class="liste-etat__titre"><a href="{{ fiche.url }}">{{ fiche.titre }}</a></span>
             <span class="liste-etat__note">{{ fiche.motif }}</span>
             <time class="liste-etat__quand" datetime="{{ fiche.quand|date:"c" }}">{{ fiche.quand|date:"d/m/Y" }}</time>
           </li>
         {% endfor %}
       </ul>
-      <p><a href="{% url 'backoffice:file_moderation' %}">Ouvrir la file de modération →</a></p>
-    {% else %}
-      <p>Rien n'attend de décision.</p>
-    {% endif %}
-  </section>
+      <p><a href="{% url 'backoffice:file_moderation' %}">Les regarder →</a></p>
+    </section>
+  {% endif %}
 
   <section aria-labelledby="titre-echeances">
     <h2 id="titre-echeances">Ce qui arrive</h2>
@@ -90,7 +100,11 @@
         {% endfor %}
       </ul>
     {% else %}
-      <p>Aucune réunion convoquée ni date publiée à venir.</p>
+      <p>Aucune date à venir.</p>
     {% endif %}
   </section>
+
+  {% if anciens_dossiers %}
+    <p><a href="{% url 'backoffice:fichiers_membres' %}">Anciens dossiers transmis au bureau →</a></p>
+  {% endif %}
 {% endblock %}

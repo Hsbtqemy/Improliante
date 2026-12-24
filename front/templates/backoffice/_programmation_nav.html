@@ -1,0 +1,5 @@
+{% comment %}Onglets de « Agenda et spectacles ». Attend `actif` = dates|spectacles.{% endcomment %}
+<nav class="onglets" aria-label="Agenda et spectacles">
+  <a class="onglet{% if actif == 'dates' %} onglet--actif{% endif %}" href="{% url 'backoffice:liste_evenements' %}"{% if actif == 'dates' %} aria-current="page"{% endif %}>Dates</a>
+  <a class="onglet{% if actif == 'spectacles' %} onglet--actif{% endif %}" href="{% url 'backoffice:liste_projets' %}"{% if actif == 'spectacles' %} aria-current="page"{% endif %}>Spectacles</a>
+</nav>

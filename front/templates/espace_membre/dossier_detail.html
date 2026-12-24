@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 
-{% block title %}{{ dossier.nom }} — Fichiers{% endblock %}
+{% block title %}{{ dossier.nom }} — Documents{% endblock %}
 
 {% block contenu %}
   <header class="page-tete">
-    <span class="page-tete__eyebrow">Espace membre · {% if dossier.espace == 'association' %}Association{% elif dossier.espace == 'commun' %}Partagé{% elif branche_bureau %}Bureau{% else %}Perso{% endif %}</span>
+    <span class="page-tete__eyebrow">Documents · {% if dossier.espace == 'association' %}Association{% elif dossier.espace == 'commun' %}Troupe{% elif branche_bureau %}Ancien dossier transmis{% else %}Mes anciens dossiers{% endif %}</span>
     <h1>{{ dossier.nom }}</h1>
     {% if dossier.description %}<p class="page-tete__sous">{{ dossier.description }}</p>{% endif %}
   </header>
@@ -17,7 +17,7 @@
 
       <nav class="fil-ariane" aria-label="Fil d'Ariane">
         <a href="{% url 'espace_membre:mes_fichiers' %}">
-          <svg class="ico" aria-hidden="true"><use href="#ico-dossier"></use></svg> Fichiers
+          <svg class="ico" aria-hidden="true"><use href="#ico-dossier"></use></svg> Documents
         </a>
         {% for a in ancetres %}
           <span class="fil-ariane__sep" aria-hidden="true">›</span>

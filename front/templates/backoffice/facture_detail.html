@@ -4,7 +4,7 @@
 
 {% block contenu %}
   <header class="page-tete">
-    <span class="page-tete__eyebrow">Gestion · Finances</span>
+    <span class="page-tete__eyebrow">Gestion</span>
     <h1>{{ facture.get_type_piece_display }} {{ facture.numero }}</h1>
     <p class="page-tete__sous">
       <span class="badge badge--{{ facture.statut }}">{{ facture.get_statut_display }}</span>
@@ -13,7 +13,7 @@
       {% if facture.avoir_de %}· avoir sur facture {{ facture.avoir_de.numero }}{% endif %}
     </p>
   </header>
-  <p class="carte-projet__meta">Cette pièce est validée : elle n'est plus modifiable (document légal).</p>
+  <p class="carte-projet__meta">Cette pièce est finalisée : elle ne se modifie plus.</p>
 
   <div class="tableau-wrap">
     <table class="tableau">
@@ -63,7 +63,7 @@
     {% if facture.type_piece != "avoir" %}
       <a class="lien-bouton" href="{% url 'backoffice:apercu_facture' pk=facture.pk %}" target="_blank">Aperçu</a>
     {% endif %}
-    <a class="lien-bouton" href="{% url 'backoffice:facturation' %}?onglet=factures">Retour à la liste</a>
+    <a class="lien-bouton" href="{% url 'backoffice:facturation' %}">Retour à la liste</a>
   </p>
 
   {% if reste_du %}
@@ -87,26 +87,38 @@
     <section aria-labelledby="titre-dupliquer">
       <h2 id="titre-dupliquer">Réutiliser</h2>
       <p class="carte-projet__meta">
-        La même prestation revient d'une saison à l'autre ? Recopiez cette pièce en
-        brouillon : les lignes sont reprises, mais ni le numéro ni la date — la copie
-        recevra son propre numéro à sa validation.
+        La même prestation revient ? Repartez d'une copie en brouillon, ou gardez-la
+        comme modèle.
       </p>
-      <form method="post" action="{% url 'backoffice:dupliquer_facture' pk=facture.pk %}">
-        {% csrf_token %}
-        <button type="submit" class="lien-bouton">Dupliquer en brouillon</button>
-      </form>
+      <div class="formulaire__actions">
+        <form method="post" action="{% url 'backoffice:dupliquer_facture' pk=facture.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="lien-bouton">Dupliquer en brouillon</button>
+        </form>
+        <form method="post" action="{% url 'backoffice:modele_depuis_facture' pk=facture.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="lien-bouton">Enregistrer comme modèle</button>
+        </form>
+      </div>
     </section>
 
-    <section aria-labelledby="titre-avoir">
-      <h2 id="titre-avoir">Correction</h2>
-      <p class="carte-projet__meta">
-        Une facture validée ne peut être ni supprimée ni renumérotée. Pour l'annuler
-        (totalement ou en partie), créez un avoir : une pièce distincte, à montants inversés.
-      </p>
-      <form method="post" action="{% url 'backoffice:creer_avoir' pk=facture.pk %}">
-        {% csrf_token %}
-        <button type="submit" class="lien-bouton">Créer un avoir</button>
-      </form>
-    </section>
+    {% if facture.statut != "annulee" %}
+      <section aria-labelledby="titre-avoir">
+        <h2 id="titre-avoir">Une erreur ?</h2>
+        <p class="carte-projet__meta">
+          Une facture finalisée ne se modifie pas : on l'annule, puis on en refait une.
+          Pour ne rembourser qu'une partie, créez un avoir partiel.
+        </p>
+        <div class="formulaire__actions">
+          {% if not facture.avoirs.all %}
+            <a class="lien-bouton" href="{% url 'backoffice:annuler_facture' pk=facture.pk %}">Annuler la facture…</a>
+          {% endif %}
+          <form method="post" action="{% url 'backoffice:creer_avoir' pk=facture.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="lien-bouton lien-bouton--discret">Créer un avoir partiel</button>
+          </form>
+        </div>
+      </section>
+    {% endif %}
   {% endif %}
 {% endblock %}

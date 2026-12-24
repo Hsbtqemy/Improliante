@@ -23,7 +23,15 @@ from apps.coeur.models import (
     Utilisateur,
 )
 from apps.common.fiches import ImagesFicheFormMixin
-from apps.facturation.models import Client, Devis, Facture, LigneDevis, LigneFacture
+from apps.facturation.models import (
+    Client,
+    Devis,
+    Facture,
+    LigneDevis,
+    LigneFacture,
+    LigneModele,
+    ModelePiece,
+)
 from apps.gouvernance.models import (
     BlocCompteRendu,
     Pouvoir,
@@ -181,6 +189,24 @@ LigneDevisFormSet = forms.inlineformset_factory(
 )
 
 
+class ModelePieceForm(forms.ModelForm):
+    """Ce qui revient d'une pièce à l'autre : nom, objet, mentions."""
+
+    class Meta:
+        model = ModelePiece
+        fields = ["nom", "objet", "mentions"]
+        widgets = {"mentions": forms.Textarea(attrs={"rows": 3})}
+
+
+LigneModeleFormSet = forms.inlineformset_factory(
+    ModelePiece,
+    LigneModele,
+    fields=["designation", "quantite", "prix_unitaire_ht", "taux_tva"],
+    extra=1,
+    can_delete=True,
+)
+
+
 # --- Budget -----------------------------------------------------------------
 
 
@@ -279,6 +305,14 @@ class TextesSiteForm(forms.ModelForm):
         model = ParametresAssociation
         fields = ["accroche", "presentation"]
         widgets = {"presentation": forms.Textarea(attrs={"rows": 3})}
+
+
+class FonctionsForm(forms.ModelForm):
+    """Les fonctions que l'association affiche ou met en veille."""
+
+    class Meta:
+        model = ParametresAssociation
+        fields = ["module_budget", "module_assemblees", "module_recus"]
 
 
 class SignataireForm(forms.ModelForm):

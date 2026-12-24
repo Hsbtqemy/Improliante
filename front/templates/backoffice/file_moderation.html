@@ -1,24 +1,95 @@
 {% extends "base.html" %}
 
-{% block title %}Modération — Gestion{% endblock %}
+{% block title %}Publications à regarder — Gestion{% endblock %}
 
 {% block contenu %}
   <header class="page-tete">
-    <span class="page-tete__eyebrow">Gestion · Programmation</span>
-    <h1>File de modération</h1>
-    <p class="page-tete__sous">Fiches proposées par les membres, en attente de validation.</p>
+    <span class="page-tete__eyebrow">Gestion</span>
+    <h1>Publications à regarder</h1>
+    <p class="page-tete__sous">Déjà en ligne : les membres publient directement. Vous pouvez corriger ou retirer.</p>
   </header>
 
+  {% if projets_a_revoir or evenements_a_revoir %}
+    <ul class="liste-projets">
+      {% for projet in projets_a_revoir %}
+        <li class="carte-projet">
+          <h3 class="carte-projet__titre"><a href="{% url 'backoffice:editer_projet' pk=projet.pk %}">{{ projet.titre }}</a></h3>
+          <p class="carte-projet__meta">
+            <span class="badge">Spectacle</span>
+            · {{ projet.date_modification|date:"j F à G\hi" }}
+            {% if projet.cree_par %}· par {{ projet.cree_par.nom_lisible }}{% endif %}
+          </p>
+          <div class="formulaire__actions">
+            <form method="post" action="{% url 'backoffice:marquer_projet_revu' pk=projet.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="lien-bouton lien-bouton--primaire">Vu<span class="sr-only"> : « {{ projet.titre }} »</span></button>
+            </form>
+            <a class="lien-bouton" href="{% url 'backoffice:editer_projet' pk=projet.pk %}">Corriger<span class="sr-only"> « {{ projet.titre }} »</span></a>
+          </div>
+          <details>
+            <summary>Retirer du site</summary>
+            <form method="post" action="{% url 'backoffice:moderer_projet' pk=projet.pk %}" class="formulaire">
+              {% csrf_token %}
+              <p class="champ">
+                <label for="retrait-projet-{{ projet.pk }}">Dites pourquoi à son auteur</label>
+                <textarea id="retrait-projet-{{ projet.pk }}" name="motif" rows="2" required></textarea>
+              </p>
+              <button type="submit" name="action" value="refuser" class="lien-bouton">Retirer du site</button>
+            </form>
+          </details>
+        </li>
+      {% endfor %}
+      {% for evenement in evenements_a_revoir %}
+        <li class="carte-projet">
+          <h3 class="carte-projet__titre"><a href="{% url 'backoffice:editer_evenement' pk=evenement.pk %}">{{ evenement.titre }}</a></h3>
+          <p class="carte-projet__meta">
+            <span class="badge">Date</span>
+            {{ evenement.date_debut|date:"l j F Y à G\hi" }}
+            · {{ evenement.date_modification|date:"j F à G\hi" }}
+            {% if evenement.cree_par %}· par {{ evenement.cree_par.nom_lisible }}{% endif %}
+          </p>
+          <div class="formulaire__actions">
+            <form method="post" action="{% url 'backoffice:marquer_evenement_revu' pk=evenement.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="lien-bouton lien-bouton--primaire">Vu<span class="sr-only"> : « {{ evenement.titre }} »</span></button>
+            </form>
+            <a class="lien-bouton" href="{% url 'backoffice:editer_evenement' pk=evenement.pk %}">Corriger<span class="sr-only"> « {{ evenement.titre }} »</span></a>
+          </div>
+          <details>
+            <summary>Retirer du site</summary>
+            <form method="post" action="{% url 'backoffice:moderer_evenement' pk=evenement.pk %}" class="formulaire">
+              {% csrf_token %}
+              <p class="champ">
+                <label for="retrait-evenement-{{ evenement.pk }}">Dites pourquoi à son auteur</label>
+                <textarea id="retrait-evenement-{{ evenement.pk }}" name="motif" rows="2" required></textarea>
+              </p>
+              <button type="submit" name="action" value="refuser" class="lien-bouton">Retirer du site</button>
+            </form>
+          </details>
+        </li>
+      {% endfor %}
+    </ul>
+  {% elif not projets and not evenements %}
+    <div class="etat-vide">
+      <div class="etat-vide__ico" aria-hidden="true">
+        <svg class="ico" style="width: 2rem; height: 2rem"><use href="#ico-bouclier"></use></svg>
+      </div>
+      <p class="etat-vide__titre">Tout est vu</p>
+      <p>Ce que les membres publieront ou retoucheront apparaîtra ici.</p>
+    </div>
+  {% endif %}
+
+  {# Fiches « proposées » avant la publication directe : à publier ou à refuser. #}
+  {% if projets %}
   <section aria-labelledby="titre-projets">
-    <h2 id="titre-projets">Projets ({{ projets|length }})</h2>
-    {% if projets %}
+    <h2 id="titre-projets">Spectacles encore à publier ({{ projets|length }})</h2>
       <ul class="liste-projets">
         {% for projet in projets %}
           <li class="carte-projet">
             <h3 class="carte-projet__titre">{{ projet.titre }}</h3>
             <p class="carte-projet__meta">
               <span class="badge">{{ projet.get_type_portage_display }}</span>
-              {% if projet.cree_par %}· proposé par {{ projet.cree_par }}{% endif %}
+              {% if projet.cree_par %}· proposé par {{ projet.cree_par.nom_lisible }}{% endif %}
             </p>
             {% if projet.synopsis %}<p>{{ projet.synopsis|truncatewords:40 }}</p>{% endif %}
 
@@ -38,20 +109,12 @@
           </li>
         {% endfor %}
       </ul>
-    {% else %}
-      <div class="etat-vide">
-        <div class="etat-vide__ico" aria-hidden="true">
-          <svg class="ico" style="width: 2rem; height: 2rem"><use href="#ico-bouclier"></use></svg>
-        </div>
-        <p class="etat-vide__titre">Aucun projet en attente</p>
-        <p>Rien à modérer côté projets pour le moment.</p>
-      </div>
-    {% endif %}
   </section>
+  {% endif %}
 
+  {% if evenements %}
   <section aria-labelledby="titre-evenements">
-    <h2 id="titre-evenements">Événements ({{ evenements|length }})</h2>
-    {% if evenements %}
+    <h2 id="titre-evenements">Dates encore à publier ({{ evenements|length }})</h2>
       <ul class="liste-projets">
         {% for evenement in evenements %}
           <li class="carte-projet">
@@ -59,7 +122,7 @@
             <p class="carte-projet__meta">
               {{ evenement.date_debut|date:"l j F Y à H:i" }}
               {% if evenement.lieu_texte %}· {{ evenement.lieu_texte }}{% endif %}
-              {% if evenement.cree_par %}· proposé par {{ evenement.cree_par }}{% endif %}
+              {% if evenement.cree_par %}· proposé par {{ evenement.cree_par.nom_lisible }}{% endif %}
             </p>
             {% if evenement.description %}<p>{{ evenement.description|truncatewords:40 }}</p>{% endif %}
 
@@ -87,65 +150,6 @@
           </li>
         {% endfor %}
       </ul>
-    {% else %}
-      <div class="etat-vide">
-        <div class="etat-vide__ico" aria-hidden="true">
-          <svg class="ico" style="width: 2rem; height: 2rem"><use href="#ico-calendrier"></use></svg>
-        </div>
-        <p class="etat-vide__titre">Aucun événement en attente</p>
-        <p>Rien à modérer côté agenda pour le moment.</p>
-      </div>
-    {% endif %}
   </section>
-
-  {% if projets_a_revoir or evenements_a_revoir %}
-    <section aria-labelledby="titre-a-revoir">
-      <h2 id="titre-a-revoir">À revoir — modifiés après publication</h2>
-      <p class="page-tete__sous">
-        Ces fiches sont <strong>déjà en ligne</strong> : leur auteur les a retouchées.
-        Contrôle a posteriori, puis « Marquer comme revu ».
-      </p>
-      <ul class="liste-projets">
-        {% for projet in projets_a_revoir %}
-          <li class="carte-projet">
-            <h3 class="carte-projet__titre">
-              <a href="{% url 'backoffice:editer_projet' pk=projet.pk %}">{{ projet.titre }}</a>
-            </h3>
-            <p class="carte-projet__meta">
-              <span class="badge">Projet</span>
-              · modifié le {{ projet.date_modification|date:"l j F Y à H:i" }}
-              {% if projet.cree_par %}· par {{ projet.cree_par }}{% endif %}
-            </p>
-            <div class="formulaire__actions">
-              <a class="lien-bouton" href="{% url 'backoffice:editer_projet' pk=projet.pk %}">Voir / éditer</a>
-              <form method="post" action="{% url 'backoffice:marquer_projet_revu' pk=projet.pk %}">
-                {% csrf_token %}
-                <button type="submit" class="lien-bouton lien-bouton--primaire">Marquer comme revu</button>
-              </form>
-            </div>
-          </li>
-        {% endfor %}
-        {% for evenement in evenements_a_revoir %}
-          <li class="carte-projet">
-            <h3 class="carte-projet__titre">
-              <a href="{% url 'backoffice:editer_evenement' pk=evenement.pk %}">{{ evenement.titre }}</a>
-            </h3>
-            <p class="carte-projet__meta">
-              <span class="badge">Événement</span>
-              · {{ evenement.date_debut|date:"l j F Y à H:i" }}
-              · modifié le {{ evenement.date_modification|date:"j F à H:i" }}
-              {% if evenement.cree_par %}· par {{ evenement.cree_par }}{% endif %}
-            </p>
-            <div class="formulaire__actions">
-              <a class="lien-bouton" href="{% url 'backoffice:editer_evenement' pk=evenement.pk %}">Voir / éditer</a>
-              <form method="post" action="{% url 'backoffice:marquer_evenement_revu' pk=evenement.pk %}">
-                {% csrf_token %}
-                <button type="submit" class="lien-bouton lien-bouton--primaire">Marquer comme revu</button>
-              </form>
-            </div>
-          </li>
-        {% endfor %}
-      </ul>
-    </section>
   {% endif %}
 {% endblock %}

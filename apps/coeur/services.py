@@ -476,6 +476,15 @@ def publier_page_artiste(membre: Membre, *, par=None) -> bool:
     return True
 
 
+def regler_visibilite_page(membre: Membre, *, visible: bool) -> bool:
+    """Montre ou retire la page publique d'un membre. `True` si l'état a changé."""
+    if membre.visible_sur_site == visible:
+        return False
+    membre.visible_sur_site = visible
+    membre.save(update_fields=["visible_sur_site", "date_modification"])
+    return True
+
+
 def utilisateur_depuis_uidb64(uidb64: str) -> Utilisateur | None:
     """Décode un uidb64 en `Utilisateur`, ou None si invalide/introuvable."""
     try:

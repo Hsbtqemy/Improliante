@@ -16,12 +16,12 @@ from apps.common.fichiers import reponse_fichier_prive
 from apps.common.models import Moderation
 from apps.common.moderation import (
     TransitionModerationInvalide,
+    depublier_par_auteur,
     marquer_revu,
-    peut_etre_edite_par_auteur,
-    peut_etre_soumis,
+    peut_etre_publie_par_auteur,
+    publier_par_auteur,
     refuser,
     signaler_modification_apres_publication,
-    soumettre_a_moderation,
     valider,
 )
 from apps.documents.models import Document
@@ -109,35 +109,47 @@ def test_instagram_normalise_video_utilise_thumbnail():
     assert n["legende"] == "Vidéo de répétition"
 
 
-def test_soumettre_un_brouillon_le_passe_en_propose(db):
-    projet = Spectacle.objects.create(titre="Nouveau", statut_moderation=Statut.BROUILLON)
-    soumettre_a_moderation(projet)
+@pytest.mark.parametrize("depart", [Statut.BROUILLON, Statut.REFUSE, Statut.PROPOSE])
+def test_l_auteur_met_en_ligne_et_le_bureau_est_prevenu(db, depart):
+    projet = Spectacle.objects.create(titre="N", statut_moderation=depart, motif_refus="Vague.")
+    publier_par_auteur(projet)
     projet.refresh_from_db()
-    assert projet.statut_moderation == Statut.PROPOSE
-
-
-def test_soumettre_un_refuse_efface_le_motif(db):
-    projet = Spectacle.objects.create(
-        titre="À corriger",
-        statut_moderation=Statut.REFUSE,
-        motif_refus="Titre trop vague.",
-    )
-    soumettre_a_moderation(projet)
-    projet.refresh_from_db()
-    assert projet.statut_moderation == Statut.PROPOSE
+    assert projet.statut_moderation == Statut.PUBLIE
     assert projet.motif_refus == ""
+    assert projet.date_publication is not None
+    assert projet.modifie_apres_publication is True  # à regarder après coup
+    assert projet.valide_par is None
 
 
-def test_soumettre_un_propose_est_refuse(db):
-    projet = Spectacle.objects.create(titre="En attente", statut_moderation=Statut.PROPOSE)
+def test_l_auteur_retire_sa_fiche_du_site(db):
+    projet = Spectacle.objects.create(
+        titre="N", statut_moderation=Statut.PUBLIE, modifie_apres_publication=True
+    )
+    depublier_par_auteur(projet)
+    projet.refresh_from_db()
+    assert projet.statut_moderation == Statut.BROUILLON
+    assert projet.modifie_apres_publication is False
     with pytest.raises(TransitionModerationInvalide):
-        soumettre_a_moderation(projet)
+        depublier_par_auteur(projet)
 
 
-def test_soumettre_un_publie_est_refuse(db):
+def test_le_bureau_retire_une_fiche_en_ligne(db):
+    bureau = Utilisateur.objects.create_user(username="bureau", password="x")
+    projet = Spectacle.objects.create(
+        titre="N", statut_moderation=Statut.PUBLIE, modifie_apres_publication=True
+    )
+    refuser(projet, par=bureau, motif="Date fausse.")
+    projet.refresh_from_db()
+    assert projet.statut_moderation == Statut.REFUSE
+    assert projet.motif_refus == "Date fausse."
+    assert projet.modifie_apres_publication is False
+
+
+def test_publier_une_fiche_deja_en_ligne_est_refuse(db):
     projet = Spectacle.objects.create(titre="En ligne", statut_moderation=Statut.PUBLIE)
+    assert not peut_etre_publie_par_auteur(projet)
     with pytest.raises(TransitionModerationInvalide):
-        soumettre_a_moderation(projet)
+        publier_par_auteur(projet)
 
 
 def test_valider_publie_et_trace_le_valideur(db):
@@ -170,34 +182,6 @@ def test_refuser_sans_motif_leve_une_erreur(db):
     projet = Spectacle.objects.create(titre="Incomplet", statut_moderation=Statut.PROPOSE)
     with pytest.raises(ValueError):
         refuser(projet, par=None, motif="   ")
-
-
-@pytest.mark.parametrize(
-    ("statut", "attendu"),
-    [
-        (Statut.BROUILLON, True),
-        (Statut.REFUSE, True),
-        (Statut.PROPOSE, False),  # verrouillé le temps du contrôle initial
-        (Statut.PUBLIE, True),  # publié : l'auteur peut encore faire évoluer sa fiche
-    ],
-)
-def test_peut_etre_edite_par_auteur(db, statut, attendu):
-    projet = Spectacle.objects.create(titre="X", statut_moderation=statut)
-    assert peut_etre_edite_par_auteur(projet) is attendu
-
-
-@pytest.mark.parametrize(
-    ("statut", "attendu"),
-    [
-        (Statut.BROUILLON, True),
-        (Statut.REFUSE, True),
-        (Statut.PROPOSE, False),
-        (Statut.PUBLIE, False),  # publié : éditable mais pas re-soumissible
-    ],
-)
-def test_peut_etre_soumis(db, statut, attendu):
-    projet = Spectacle.objects.create(titre="X", statut_moderation=statut)
-    assert peut_etre_soumis(projet) is attendu
 
 
 def test_signaler_modification_apres_publication_leve_le_drapeau(db):
@@ -607,64 +591,36 @@ def test_le_mot_bureau_ne_designe_jamais_l_espace_d_administration():
     )
 
 
-def test_le_sur_titre_d_une_page_de_gestion_nomme_son_groupe_de_rail():
-    """Le sur-titre est le fil d'Ariane : il doit dire dans quel groupe du rail
-    on se trouve, donc porter exactement « Gestion · <groupe> ».
-
-    Il n'en était rien. Trois dérives cohabitaient : douze pages s'arrêtaient à
-    « Gestion » sans dire lequel des quatre domaines ; « Gestion · Gouvernance »
-    et « Gestion · Documents » nommaient des groupes inexistants (ce sont des
-    ENTRÉES de « Vie associative ») ; les quatre écrans de réglages disaient
-    « Réglages » tout court, comme s'ils vivaient hors de l'espace de gestion.
-
-    Les groupes se lisent DANS le gabarit du rail, pas dans une liste recopiée
-    ici : renommer un groupe fait tomber ce test au lieu de laisser vingt et une
-    pages désigner un groupe disparu.
-    """
-    import pathlib
+def test_le_sur_titre_nomme_l_espace_ou_l_on_se_trouve():
+    """Le sur-titre dit dans quel groupe du rail on est : « Gestion » ou « Mon
+    espace ». Les groupes se lisent dans le gabarit du rail, pas dans une liste
+    recopiée : en renommer un fait tomber ce test au lieu de laisser des pages
+    désigner un groupe disparu."""
     import re
 
     from django.conf import settings
 
-    dossiers = [pathlib.Path(d) for d in settings.TEMPLATES[0]["DIRS"]]
-    rail = next(d / "_nav_espace.html" for d in dossiers if (d / "_nav_espace.html").exists())
-    groupes = set(
-        re.findall(
-            r'<summary class="nav-espace__titre">([^<]+)</summary>',
-            rail.read_text(encoding="utf-8"),
-        )
-    )
-    groupes -= {"Le site", "Mon espace"}  # ni l'un ni l'autre n'est un domaine de gestion
-    assert len(groupes) >= 4, f"groupes lus dans le rail : {sorted(groupes)}"
+    front = pathlib.Path(settings.TEMPLATES[0]["DIRS"][0])
+    rail = (front / "_nav_espace.html").read_text(encoding="utf-8")
+    groupes = re.findall(r'<summary class="nav-espace__titre">([^<]+)</summary>', rail)
+    assert groupes == ["Mon espace", "Gestion", "Le site"]
 
-    # « Vue d'ensemble » est la racine de l'espace et vit hors groupe, dans le
-    # rail comme ici : son sur-titre n'a pas de domaine à nommer. Exception
-    # nommée, et une seule — la même que celle du test de position du rail.
-    RACINE = "tableau_de_bord.html"
-
-    fautifs = []
-    controlees = 0
-    for dossier in dossiers:
-        for gabarit in sorted((dossier / "backoffice").glob("*.html")):
-            trouve = re.search(
+    # Les réglages forment un sous-ensemble à onglets, et les dossiers disent leur espace.
+    permis = {
+        "backoffice": {"Gestion", "Gestion · Réglages"},
+        "espace_membre": {"Mon espace", "Mon espace · Documents"},
+    }
+    controlees, fautifs = 0, []
+    for espace, valeurs in permis.items():
+        for gabarit in sorted((front / espace).glob("*.html")):
+            for lu in re.findall(
                 r'page-tete__eyebrow">([^<]*)</span>', gabarit.read_text(encoding="utf-8")
-            )
-            if not trouve:
-                continue
-            controlees += 1
-            sur_titre = trouve.group(1)
-            if gabarit.name == RACINE:
-                if sur_titre != "Gestion":
-                    fautifs.append(
-                        f"{gabarit.name} : racine, attendu « Gestion », lu « {sur_titre} »"
-                    )
-            elif not (
-                sur_titre.startswith("Gestion · ") and sur_titre[len("Gestion · ") :] in groupes
             ):
-                fautifs.append(f"{gabarit.name} : « {sur_titre} » n'est pas « Gestion · <groupe> »")
-
-    assert controlees >= 30, f"{controlees} pages contrôlées : la boucle ne voit plus les gabarits"
-    assert not fautifs, "sur-titre qui ne nomme pas son groupe de rail :\n  " + "\n  ".join(fautifs)
+                controlees += 1
+                if lu not in valeurs and gabarit.name != "dossier_detail.html":
+                    fautifs.append(f"{espace}/{gabarit.name} : « {lu} »")
+    assert controlees >= 50
+    assert not fautifs, fautifs
 
 
 def test_aucun_ecran_de_gestion_ne_refait_un_lien_vers_la_racine():

@@ -11,7 +11,7 @@
         <span class="accueil-tete__avatar" aria-hidden="true"><svg class="ico"><use href="#ico-profil"></use></svg></span>
       {% endif %}
       <div>
-        <span class="page-tete__eyebrow">Espace membre</span>
+        <span class="page-tete__eyebrow">Mon espace</span>
         <h1>Bonjour {{ membre.prenom|default:membre }}</h1>
         {% if membre.role_public %}<p class="accueil-tete__role">{{ membre.role_public }}</p>{% endif %}
       </div>
@@ -33,11 +33,11 @@
               </a>
             </li>
           {% endfor %}
-          {% for projet in projets_a_soumettre %}
+          {% for projet in brouillons %}
             <li class="rappel">
               <span class="rappel__ico" aria-hidden="true"><svg class="ico"><use href="#ico-etoile"></use></svg></span>
               <a href="{% url 'espace_membre:editer_projet' projet.pk %}">
-                Finaliser et soumettre — <strong>{{ projet.titre }}</strong>
+                Finir et publier — <strong>{{ projet.titre }}</strong>
                 <span class="rappel__meta">brouillon</span>
               </a>
             </li>
@@ -56,7 +56,7 @@
     <section class="accueil-bloc" aria-labelledby="titre-dates">
       <div class="accueil-bloc__tete">
         <h2 id="titre-dates">Prochaines dates</h2>
-        {% if peut_ecrire_espace %}<a class="lien-bouton" href="{% url 'espace_membre:creer_evenement' %}">+ Proposer une date</a>{% endif %}
+        {% if peut_ecrire_espace %}<a class="lien-bouton" href="{% url 'espace_membre:creer_evenement' %}">+ Nouvelle date</a>{% endif %}
       </div>
       {% if evenements %}
         <ul class="dates">
@@ -78,15 +78,15 @@
         </ul>
       {% else %}
         <p class="accueil-vide">Aucune date à venir pour l'instant{% if peut_ecrire_espace %} —
-          <a href="{% url 'espace_membre:creer_evenement' %}">proposes-en une</a>{% endif %}.</p>
+          <a href="{% url 'espace_membre:creer_evenement' %}">ajoutes-en une</a>{% endif %}.</p>
       {% endif %}
     </section>
 
     {# --- Tes projets ---------------------------------------------------- #}
     <section class="accueil-bloc" aria-labelledby="titre-projets">
       <div class="accueil-bloc__tete">
-        <h2 id="titre-projets">Tes projets</h2>
-        {% if peut_ecrire_espace %}<a class="lien-bouton" href="{% url 'espace_membre:creer_projet' %}">+ Proposer un projet</a>{% endif %}
+        <h2 id="titre-projets">Tes spectacles</h2>
+        {% if peut_ecrire_espace %}<a class="lien-bouton" href="{% url 'espace_membre:creer_projet' %}">+ Nouveau spectacle</a>{% endif %}
       </div>
       {% if projets %}
         <ul class="liste-projets">
@@ -96,18 +96,18 @@
                 <a href="{% url 'espace_membre:voir_projet' pk=projet.pk %}">{{ projet.titre }}</a>
               </h3>
               <p class="carte-projet__meta">
-                <span class="badge badge--{{ projet.statut_moderation }}">{{ projet.get_statut_moderation_display }}</span>
+                <span class="badge badge--{{ projet.statut_moderation }}">{{ projet.etat_pour_auteur }}</span>
                 · {{ projet.get_type_portage_display }}
               </p>
             </li>
           {% endfor %}
         </ul>
         {% if projets|length == 6 %}
-          <p><a href="{% url 'espace_membre:mes_projets' %}">Voir tous mes projets →</a></p>
+          <p><a href="{% url 'espace_membre:mes_projets' %}">Voir tous mes spectacles →</a></p>
         {% endif %}
       {% else %}
-        <p class="accueil-vide">Tu ne portes pas encore de projet{% if peut_ecrire_espace %} —
-          <a href="{% url 'espace_membre:creer_projet' %}">proposes-en un</a>{% endif %}.</p>
+        <p class="accueil-vide">Tu ne portes pas encore de spectacle{% if peut_ecrire_espace %} —
+          <a href="{% url 'espace_membre:creer_projet' %}">crées-en un</a>{% endif %}.</p>
       {% endif %}
     </section>
 
@@ -126,8 +126,8 @@
         <p class="adhesion-ligne">
           Adhésion {{ adhesion.saison }} ·
           <span class="badge badge--{{ adhesion.statut }}">{{ adhesion.get_statut_display }}</span>
-          · {{ adhesion.montant_verse|floatformat:0 }} € versés ·
-          <a href="{% url 'espace_membre:mes_fichiers' %}#t-recus">mes reçus fiscaux</a>
+          · {{ adhesion.montant_verse|floatformat:0 }} € versés{% if fonctions.module_recus %} ·
+          <a href="{% url 'espace_membre:mes_fichiers' %}#t-recus">mes reçus fiscaux</a>{% endif %}
         </p>
       {% else %}
         <p class="adhesion-ligne">
@@ -138,7 +138,7 @@
     </section>
   {% else %}
     <header class="page-tete">
-      <span class="page-tete__eyebrow">Espace membre</span>
+      <span class="page-tete__eyebrow">Mon espace</span>
       <h1>Mon espace</h1>
     </header>
     <div class="etat-vide">

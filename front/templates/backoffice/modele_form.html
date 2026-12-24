@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{% if modele %}{{ modele.nom }}{% else %}Nouveau modèle{% endif %} — Gestion{% endblock %}
+
+{% block contenu %}
+  <header class="page-tete">
+    <span class="page-tete__eyebrow">Gestion</span>
+    <h1>{% if modele %}Modifier le modèle{% else %}Nouveau modèle{% endif %}</h1>
+    <p class="page-tete__sous">Le client, les dates et la signature se choisissent sur la facture ou le devis.</p>
+  </header>
+
+  <form method="post" class="formulaire">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="erreurs" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}{% include "_champ.html" with field=field %}{% endfor %}
+
+    {% include "backoffice/_lignes_piece.html" %}
+
+    <div class="formulaire__actions">
+      <button type="submit" class="lien-bouton lien-bouton--primaire">Enregistrer le modèle</button>
+      <a class="lien-bouton" href="{% url 'backoffice:liste_modeles' %}">Retour aux modèles</a>
+    </div>
+  </form>
+
+  {% if modele %}
+    <form method="post" action="{% url 'backoffice:supprimer_modele' pk=modele.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="lien-bouton lien-bouton--discret">Supprimer ce modèle</button>
+    </form>
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/facturation.js' %}"></script>
+{% endblock %}

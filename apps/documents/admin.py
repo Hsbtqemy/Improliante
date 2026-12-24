@@ -6,7 +6,7 @@ from django.contrib import admin
 from treebeard.admin import TreeAdmin
 from treebeard.forms import movenodeform_factory
 
-from .models import Document, Dossier
+from .models import Document, Dossier, EnvoiBureau
 
 
 @admin.register(Dossier)
@@ -37,3 +37,10 @@ class DocumentAdmin(admin.ModelAdmin):
         if not obj.cree_par_id:
             obj.cree_par = request.user
         super().save_model(request, obj, form, change)
+
+
+@admin.register(EnvoiBureau)
+class EnvoiBureauAdmin(admin.ModelAdmin):
+    list_display = ("titre", "membre", "date_envoi", "traite_le")
+    list_filter = ("traite_le",)
+    autocomplete_fields = ("membre",)

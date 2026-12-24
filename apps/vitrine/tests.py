@@ -1249,6 +1249,7 @@ _PAIRES_AA = [
     ("lien sur carte", "--couleur-lien", "--surface", None, 4.5),
     ("lien sur canvas", "--couleur-lien", "--canvas", None, 4.5),
     ("lien sur surface alternée", "--couleur-lien", "--surface-alt", None, 4.5),
+    ("accent sur teinte claire", "--couleur-lien", "--couleur-primaire-clair", None, 4.5),
     ("blanc sur bouton primaire", "#ffffff", "--couleur-primaire", None, 4.5),
     ("blanc sur en-tête", "#ffffff", "--ink", None, 4.5),
     ("texte sur teinte claire", "--couleur-texte", "--couleur-primaire-clair", None, 4.5),
@@ -1268,6 +1269,22 @@ _PAIRES_AA = [
     # donc il tient le même seuil que le texte courant, pas celui d'un ornement.
     ("texte sur bouton neutralisé", "--couleur-texte", "--surface-alt", None, 4.5),
 ]
+
+
+def test_aucun_texte_n_est_peint_en_couleur_primaire():
+    """`--couleur-primaire` est un FOND : elle ne s'éclaircit pas en mode sombre,
+    où elle donnait des boutons et onglets à 2,2 de contraste. Le texte d'accent
+    passe par `--couleur-lien`, que les paires ci-dessus mesurent."""
+    import pathlib
+    import re
+
+    from django.conf import settings
+
+    css = (pathlib.Path(settings.BASE_DIR) / "front/static/css/site.css").read_text(
+        encoding="utf-8"
+    )
+    assert re.search(r"(?m)^\s*color: var\(--couleur-lien\)", css)
+    assert not re.findall(r"(?m)^\s*color: var\(--couleur-primaire\)", css)
 
 
 def _jetons_du_theme(css, selecteur):
@@ -1349,6 +1366,49 @@ def _mesurer(css, racine, selecteurs, lettre, mode, fautifs):
         f"palette {lettre} ({mode}) : {mesurees} paires mesurées sur "
         f"{len(_PAIRES_AA)} — un jeton a changé de nom, le test ne prouve plus rien"
     )
+
+
+def test_le_choix_des_couleurs_reste_dans_le_pied(client, db):
+    """Flottant en bas à gauche, il recouvrait la case de consentement de la
+    page Contact (WCAG 2.4.11)."""
+    corps = client.get("/contact/").content.decode()
+    pied = corps.split('<footer class="site-pied">')[1].split("</footer>")[0]
+    assert 'class="theme-switch"' in pied
+    assert corps.count('class="theme-switch"') == 1
+
+
+def test_chaque_image_de_media_a_une_hauteur_en_css():
+    """`_image.html` pose les dimensions réelles du fichier en attributs. Une
+    classe qui ne fixe pas `height` laisse donc l'attribut gagner, même contre
+    un `aspect-ratio` : les affiches en carte s'étiraient à 1200 px de haut."""
+    import pathlib
+    import re
+
+    from django.conf import settings
+
+    base = pathlib.Path(settings.BASE_DIR)
+    css = (base / "front/static/css/site.css").read_text(encoding="utf-8")
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    classes = {
+        classe
+        for gabarit in (base / "front/templates").rglob("*.html")
+        for inclusion in re.findall(
+            r'\{% include "_image\.html"[^%]*%\}', gabarit.read_text(encoding="utf-8")
+        )
+        for classe in re.findall(r'classe="([^"]+)"', inclusion)
+    }
+    assert "carte__image" in classes, "aucune inclusion lue : le test ne prouve plus rien"
+
+    sans_hauteur = [
+        classe
+        for classe in sorted(classes)
+        if not any(
+            re.search(r"(?<![\w-])height:", corps)
+            for liste, corps in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+            if f".{classe}" in [s.strip() for s in liste.split(",")]
+        )
+    ]
+    assert not sans_hauteur, f"hauteur laissée à l'attribut HTML : {sans_hauteur}"
 
 
 # --- Présentation de l'association ------------------------------------------

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Modèles — Gestion{% endblock %}
+
+{% block contenu %}
+  <header class="page-tete">
+    <span class="page-tete__eyebrow">Gestion</span>
+    <h1>Modèles</h1>
+    <p class="page-tete__sous">
+      Ce qui revient souvent, prêt à compléter. Changer un modèle ne touche pas aux
+      factures et devis déjà faits.
+    </p>
+  </header>
+
+  {% include "backoffice/_facturation_nav.html" with actif='modeles' %}
+
+  <p class="formulaire__actions">
+    <a class="lien-bouton{% if not modeles %} lien-bouton--primaire{% endif %}" href="{% url 'backoffice:creer_modele' %}">Nouveau modèle</a>
+  </p>
+
+  {% if modeles %}
+    <ul class="liste-projets">
+      {% for modele in modeles %}
+        <li class="carte-projet">
+          <h2 class="carte-projet__titre"><a href="{% url 'backoffice:editer_modele' pk=modele.pk %}">{{ modele.nom }}</a></h2>
+          <p class="carte-projet__meta">
+            {% if modele.objet and modele.objet != modele.nom %}{{ modele.objet }} · {% endif %}{{ modele.total_ttc|floatformat:2 }} € TTC
+          </p>
+          <div class="formulaire__actions">
+            <a class="lien-bouton lien-bouton--primaire" href="{% url 'backoffice:creer_facture' %}?modele={{ modele.pk }}">Faire une facture<span class="sr-only"> avec « {{ modele.nom }} »</span></a>
+            <a class="lien-bouton" href="{% url 'backoffice:creer_devis' %}?modele={{ modele.pk }}">Faire un devis<span class="sr-only"> avec « {{ modele.nom }} »</span></a>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="etat-vide">
+      <div class="etat-vide__ico" aria-hidden="true"><svg class="ico" style="width: 2rem; height: 2rem"><use href="#ico-document"></use></svg></div>
+      <p class="etat-vide__titre">Aucun modèle</p>
+      <p>Créez-en un ici, ou ouvrez une facture ou un devis et choisissez « Enregistrer comme modèle ».</p>
+    </div>
+  {% endif %}
+{% endblock %}

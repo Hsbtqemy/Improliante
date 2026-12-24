@@ -65,33 +65,32 @@ valeurs du brouillon, sur une instance non enregistrée, sans cache partagé ni
 indexation — et ne décide de rien sur les droits. Deux portes s'en servent et
 ne se ferment pas pareil : l'espace membre (aucun identifiant d'URL, donc rien à
 forger) et le back-office (`@bureau_requis`, identifiant dans l'URL).
-Tableau de bord (à traiter, prochaines dates, projets), **proposer son projet**
-(spectacle) et **son événement**, chacun présenté d'abord en **fiche lecture**
+Tableau de bord (à traiter, prochaines dates, projets), **publier ses spectacles**
+et **ses dates** (un seul écran, `mes_projets`), chacun présenté d'abord en **fiche lecture**
 (`voir_projet` / `voir_evenement`, URL `.../<pk>/`) avec bouton **Modifier**
 (`editer_*`, URL `.../<pk>/modifier/`) et lien « Voir sur le site » si publié ;
 répondre à ses
 **convocations/CR d'AG** (présence / pouvoir), ses **reçus fiscaux**, et gérer
-tous ses **fichiers** dans un explorateur unifié (« Fichiers »). Tout est filtré
+ses **documents**. Tout est filtré
 par le membre connecté (voir *Anti-IDOR*).
 
-**Explorateur « Fichiers » à quatre branches.** Un seul écran (`espace_membre.
-mes_fichiers`) présente quatre branches, portées par `Dossier.espace` +
-`Dossier.visibilite` :
-- **Perso** : `espace=PERSO`, `proprietaire=membre`, `visibilite=PRIVE` — à lui seul ;
-- **Partagé** : `espace=COMMUN` (`proprietaire` NULL) — espace **collaboratif** :
-  tout membre y lit ET écrit (détail `dossier_commun`, URL `espace/commun/`) ;
-- **Bureau** : `espace=PERSO`, `proprietaire=membre`, `visibilite=BUREAU` — transmis
-  au bureau (consultable en agrégat via `backoffice:fichiers_membres`) ;
-- **Association** : `espace=ASSOCIATION` (`proprietaire` NULL) — documents officiels
-  de l'asso. **Éditable par le bureau** (dossiers, dépôt avec `confidentialite`,
-  **versionnement**, suppression) ; **lecture seule filtrée par confidentialité**
-  pour les membres (détail `dossier_association`, URL `espace/association/`).
+**« Documents » : deux espaces et un envoi au bureau** (décision du 24 décembre
+2026 ; il y avait quatre branches). Un seul écran (`espace_membre.mes_fichiers`) :
+- **Association** : `espace=ASSOCIATION` (`proprietaire` NULL). **Rangé par le
+  bureau** (dossiers, dépôt avec `confidentialite`, **versionnement**) ; **lecture
+  seule filtrée par confidentialité** pour les membres.
+- **Troupe** : `espace=COMMUN` (`proprietaire` NULL), espace **collaboratif** : tout
+  membre y lit ET écrit. Un dépôt sans dossier choisi va dans « Général ».
+- **Envoyer au bureau** : `EnvoiBureau`, qui n'est pas une pièce de la GED. Il
+  arrive dans « À faire » (Télécharger / C'est traité) ; le membre en suit l'état et
+  peut le reprendre tant qu'il n'est pas traité. Lisible par son auteur et le
+  bureau, 404 pour tout autre compte.
 
-La **branche est choisie à la création** (bouton par branche ; création Association
-réservée au bureau) ; un **sous-dossier hérite de la branche de sa racine**
-(services `creer_dossier_membre` / `creer_dossier_commun` / `creer_dossier_association`).
-La même `dossier_detail.html` sert les quatre branches, pilotée par `peut_ecrire`
-(= `est_proprio` / `est_bureau`) + les noms d'URL et `avec_confidentialite`.
+Les anciennes branches **Perso** (`visibilite=PRIVE`) et **Bureau**
+(`visibilite=BUREAU`) ne se créent plus, mais un dossier existant reste affiché et
+utilisable par son propriétaire. Un **sous-dossier hérite de la branche de sa
+racine**. La même `dossier_detail.html` sert tous les cas, pilotée par
+`peut_ecrire`, les noms d'URL et `avec_confidentialite`.
 
 **Accès (helpers `apps/espace_membre/views.py`).** L'accès à un document suit
 l'espace de son dossier : `PERSO` → `_peut_voir_dossier_membre` (Perso =
@@ -105,24 +104,26 @@ l'écriture Association est gardée par `est_bureau` (POST non-bureau → 404).
 
 ### Back-office (`apps/backoffice`) — bureau
 3ᵉ app métier (sans modèle propre), **interface sur-mesure** (templates sur
-`base.html`, pas l'admin Django) : **tableau de bord** (compteurs + accès
-rapides), **finances** (hub : porte d'entrée unique — chiffres clés facturation /
+`base.html`, pas l'admin Django) : **à faire** (seulement ce qui attend un
+geste : documents reçus, publications, retards, compteurs non nuls), **finances** (hub : porte d'entrée unique — chiffres clés facturation /
 cotisations / **trésorerie** + tuiles « à traiter » vers les sections),
-**modération** (valider/refuser projets et événements, fixer la
-visibilité), **programmation** (gestion directe des **événements** et **projets** :
+**publications à regarder** (ce que les membres ont mis en ligne ou retouché :
+vu, corriger, retirer avec un motif), **programmation** (gestion directe des **événements** et **projets** :
 liste, création avec **publication immédiate** possible, édition de n'importe
 quelle fiche même publiée, intervenants/distribution via formsets, porteurs en
 cases à cocher, suppression — complète la modération ; la **mise en scène** n'a pas
 de champ dédié : c'est une **ligne de distribution** au rôle libre « Mise en scène »),
-**facturation** (un **écran unique à onglets** — Devis · Factures · Avoirs ·
-Clients ; devis → transformation en facture ; facture brouillon → validation
+**factures et devis** (une **liste unique** — devis, factures et avoirs mêlés,
+brouillons d'abord — plus deux onglets, Modèles et Clients ; un **modèle**
+(`ModelePiece`) préremplit une facture ou un devis et se crée depuis une pièce
+existante ; **annuler une facture** émet l'avoir d'un geste, `annuler_facture` ; devis → transformation en facture ; facture brouillon → validation
 numérotée → PDF ; **aperçu** ; **avoir**), **cotisations & reçus** (onglets
 **adhésions** — par saison + statut + montants, personne choisie ou **créée à
 la volée**, avec ou sans compte — et **reçus fiscaux** Cerfa),
 **membres** (fiches ; création avec accès en ligne optionnel ; **ouverture
 d'accès** a posteriori), **fichiers transmis** (agrégat en lecture des dossiers
 que les membres marquent « transmis au bureau » ; la gestion documentaire
-officielle est passée dans la branche **Association** de l'explorateur « Fichiers »),
+officielle est passée dans la branche **Association** de l'écran « Documents »),
 **budget** (mouvements + bilan par catégorie + export Excel ; l'écran Bilan porte
 un **tableau de bord** — chiffres clés, réalisé face au budget par catégorie,
 répartition des dépenses — dessiné en **HTML/CSS**, sans SVG ni bibliothèque
@@ -153,8 +154,8 @@ filtrables et paginées.
 ### Couche services
 La logique métier vit dans un `services.py`, **pas dans les vues** (qui
 orchestrent et rendent le retour utilisateur). Points d'entrée notables :
-- `apps/common/moderation.py` : `soumettre_a_moderation`, `valider`, `refuser` ;
-  `publier` (publication directe par le bureau, depuis n'importe quel état).
+- `apps/common/moderation.py` : `publier_par_auteur`, `depublier_par_auteur`,
+  `refuser` (retirer avec motif), `marquer_revu` ; `publier` (publication directe par le bureau, depuis n'importe quel état).
 - `apps/common/fiches.py` : `ImagesFicheFormMixin` + `appliquer_images` — briques
   affiche/galerie mutualisées entre l'espace membre et le back-office (programmation).
 - `apps/facturation/services.py` : `valider_facture` (numéro légal),
@@ -365,19 +366,25 @@ pas, un avoir ne facture pas. Les lignes, elles, gardent quantités et prix libr
 de signe (une remise est une ligne négative légitime) ; la base borne seulement le
 taux de TVA à [0, 100].
 
-### Cycle de modération
-`brouillon → proposé → publié / refusé` (mixin `apps.common.models.Moderation`),
-réutilisé pour spectacles et événements. Le membre propose ; le bureau
-valide/refuse (avec motif). Transitions gardées dans le service.
-**Édition après publication** : l'auteur peut retoucher sa fiche **même publiée**
-(brouillon, refusé et publié sont modifiables ; seul « proposé » est verrouillé
-le temps du contrôle initial — helpers `peut_etre_edite_par_auteur` /
-`peut_etre_soumis`). Une retouche d'une fiche publiée reste **en ligne** et lève
-`Moderation.modifie_apres_publication` (`signaler_modification_apres_publication`) ;
-le bureau la voit dans la file « À revoir » de `backoffice:file_moderation` et
-l'acquitte via `marquer_projet_revu` / `marquer_evenement_revu` (service
-`marquer_revu`). Republier depuis le back-office (`publier`) efface le drapeau.
-La **visibilité** reste fixée par le bureau (jamais exposée au membre).
+### Fonctions en veille
+`ParametresAssociation.module_budget`, `module_assemblees`, `module_recus`, à faux
+par défaut, réglés dans Réglages → Fonctions. Une case décochée retire la fonction
+des menus et de « À faire » ; elle n'efface rien et **ne protège rien** : les vues
+restent atteignables par leur adresse, sous leurs droits habituels.
+
+### Publication
+Mixin `apps.common.models.Moderation`, partagé par spectacles et événements. Le
+membre **publie lui-même** (`publier_par_auteur`) et retire lui-même
+(`depublier_par_auteur`). Publication et retouche lèvent
+`modifie_apres_publication` ; le bureau les voit dans `backoffice:file_moderation`,
+les acquitte (`marquer_revu`), les corrige, ou les retire avec un motif (`refuser`)
+que l'auteur lit avant de republier. Republier depuis le back-office (`publier`)
+efface le drapeau. Le membre choisit la visibilité d'une date entre **public** et
+**membres** ; « interne » reste au bureau. L'état `proposé` ne se crée plus :
+`valider` ne sert qu'aux fiches d'avant.
+
+« Ma page » suit la même règle : publier son brouillon rend la page visible,
+« Retirer ma page du site » la masque.
 
 ### Membre = personne, compte optionnel
 `coeur.Membre` porte l'**identité** (`prenom`, `nom`, `email`) et le compte de

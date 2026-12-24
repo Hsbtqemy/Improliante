@@ -161,7 +161,7 @@ class Facture(AvecTotaux, Horodatage):
 
     class Statut(models.TextChoices):
         BROUILLON = "brouillon", "Brouillon"
-        VALIDEE = "validee", "Validée"
+        VALIDEE = "validee", "Finalisée"
         PAYEE = "payee", "Payée"
         ANNULEE = "annulee", "Annulée"
 
@@ -238,6 +238,34 @@ class LigneFacture(LigneCommerciale):
 
     class Meta(LigneCommerciale.Meta):
         verbose_name = "ligne de facture"
+        verbose_name_plural = "lignes"
+        ordering = ["ordre", "id"]
+
+
+class ModelePiece(AvecTotaux, Horodatage):
+    """Un modèle à compléter : l'objet, les lignes et les mentions qui reviennent.
+
+    Il sert aux devis comme aux factures. S'en servir ouvre un brouillon prérempli,
+    sans lien conservé : retoucher le modèle ne change aucune pièce déjà faite."""
+
+    nom = models.CharField("nom du modèle", max_length=120, unique=True)
+    objet = models.CharField(max_length=200, blank=True)
+    mentions = models.TextField("conditions / mentions", blank=True)
+
+    class Meta:
+        verbose_name = "modèle de pièce"
+        verbose_name_plural = "modèles de pièces"
+        ordering = ["nom"]
+
+    def __str__(self) -> str:
+        return self.nom
+
+
+class LigneModele(LigneCommerciale):
+    modele = models.ForeignKey(ModelePiece, on_delete=models.CASCADE, related_name="lignes")
+
+    class Meta(LigneCommerciale.Meta):
+        verbose_name = "ligne de modèle"
         verbose_name_plural = "lignes"
         ordering = ["ordre", "id"]
 

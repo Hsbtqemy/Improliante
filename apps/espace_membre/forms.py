@@ -12,7 +12,7 @@ from apps.coeur.models import BrouillonPageArtiste, LienReseau, Membre, Utilisat
 from apps.coeur.services import identifiant_youtube
 from apps.common import debit
 from apps.common.fiches import TAILLE_MAX_IMAGE, ImagesFicheFormMixin
-from apps.documents.models import Document, Dossier
+from apps.documents.models import Document, Dossier, EnvoiBureau
 from apps.documents.validators import valider_fichier_document
 from apps.gouvernance.models import Presence
 from apps.spectacles.models import Spectacle
@@ -63,11 +63,11 @@ class ProjetMembreForm(ImagesFicheFormMixin, forms.ModelForm):
 
 
 class EvenementMembreForm(ImagesFicheFormMixin, forms.ModelForm):
-    """Proposition / édition par un membre d'un événement d'agenda.
+    """Création / édition par un membre d'une date de l'agenda.
 
     Champs descriptifs + gestion des images (affiche et galerie, via le mixin).
-    La `visibilite` n'est PAS exposée : le bureau la fixe à la validation
-    (cf. modèle `Evenement`). Le champ `spectacle` est restreint aux projets
+    Le membre choisit qui voit sa date : tout le monde, ou les membres. Le niveau
+    « interne » reste au bureau ; s'il l'a posé, il est conservé. Le champ `spectacle` est restreint aux projets
     portés par le membre — anti-IDOR au niveau du champ : on ne peut pas
     rattacher son événement à la création d'un autre. Un lien déjà posé par le
     bureau vers un autre spectacle est toutefois conservé (pas d'effacement
@@ -76,7 +76,15 @@ class EvenementMembreForm(ImagesFicheFormMixin, forms.ModelForm):
 
     class Meta:
         model = Evenement
-        fields = ["titre", "description", "date_debut", "date_fin", "lieu_texte", "spectacle"]
+        fields = [
+            "titre",
+            "description",
+            "date_debut",
+            "date_fin",
+            "lieu_texte",
+            "spectacle",
+            "visibilite",
+        ]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 4}),
             "date_debut": forms.DateTimeInput(
@@ -91,6 +99,16 @@ class EvenementMembreForm(ImagesFicheFormMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         for champ in ("date_debut", "date_fin"):
             self.fields[champ].input_formats = _FORMATS_DATETIME_LOCAL
+
+        niveaux = {Evenement.Visibilite.PUBLIC, Evenement.Visibilite.MEMBRES}
+        if self.instance.pk:
+            niveaux.add(self.instance.visibilite)
+        self.fields["visibilite"].label = "Qui peut la voir"
+        self.fields["visibilite"].choices = [
+            (valeur, libelle)
+            for valeur, libelle in Evenement.Visibilite.choices
+            if valeur in niveaux
+        ]
 
         projets = (
             Spectacle.objects.filter(porteurs=membre)
@@ -346,6 +364,52 @@ class DocumentMembreForm(forms.ModelForm):
         model = Document
         fields = ["titre", "fichier", "description"]
         widgets = {"description": forms.Textarea(attrs={"rows": 2})}
+
+    def clean_fichier(self):
+        return valider_fichier_document(self.cleaned_data.get("fichier"))
+
+
+class DepotDocumentForm(DocumentMembreForm):
+    """Déposer un document en disant seulement OÙ : la troupe, ou l'association.
+
+    Les destinations « association » n'existent que pour le bureau ; un membre qui
+    forgerait la valeur tombe sur un choix invalide."""
+
+    TROUPE = "troupe"
+    ASSO_MEMBRES = "asso-membres"
+    ASSO_BUREAU = "asso-bureau"
+
+    destination = forms.ChoiceField(label="Où le ranger")
+    field_order = ["titre", "fichier", "destination"]
+
+    class Meta(DocumentMembreForm.Meta):
+        fields = ["titre", "fichier"]
+        widgets = {}
+
+    def __init__(self, *args, dans_la_troupe=True, bureau=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        choix = []
+        if bureau:
+            choix += [
+                (self.ASSO_MEMBRES, "Association — lisible par tous les membres"),
+                (self.ASSO_BUREAU, "Association — bureau seulement"),
+            ]
+        if dans_la_troupe:
+            choix.append((self.TROUPE, "Troupe — tout le monde lit et dépose"))
+            choix += [
+                (f"dossier-{dossier.pk}", f"Troupe — dossier « {dossier.nom} »")
+                for dossier in Dossier.objects.filter(espace=Dossier.Espace.COMMUN).order_by("path")
+            ]
+        self.fields["destination"].choices = choix
+
+
+class EnvoiBureauForm(forms.ModelForm):
+    """Remettre un document au bureau."""
+
+    class Meta:
+        model = EnvoiBureau
+        fields = ["titre", "fichier", "message"]
+        widgets = {"message": forms.Textarea(attrs={"rows": 2})}
 
     def clean_fichier(self):
         return valider_fichier_document(self.cleaned_data.get("fichier"))

@@ -50,42 +50,7 @@
 
   document.querySelectorAll("[data-bascule-nav]").forEach(activer);
 
-  // Groupes repliables de la nav de l'espace (<details>). Seul le groupe de la
-  // page courante reste ouvert — en mobile comme en desktop. Le rail comptait
-  // 19 entrées dépliées en permanence pour un membre du bureau, dont la
-  // dernière tombait 406 px sous le pli d'un portable : il fallait faire
-  // défiler la page pour atteindre « Paramètres ». Sans JS, tous les groupes
-  // restent ouverts (attribut `open` du gabarit) : rien n'est inatteignable.
-  function gererGroupes() {
-    var groupes = document.querySelectorAll(
-      "#nav-espace details.nav-espace__groupe"
-    );
-    if (!groupes.length) {
-      return;
-    }
-
-    var courant = null;
-    groupes.forEach(function (details) {
-      if (details.querySelector('[aria-current="page"]')) {
-        courant = details;
-      }
-    });
-    // Deux cas se ressemblent et n'appellent pas la même réponse :
-    //  - la page est repérée dans le rail mais HORS groupe (« Vue d'ensemble »,
-    //    racine de l'espace de gestion) : aucun groupe n'a à s'ouvrir, le repère
-    //    de position est déjà là ;
-    //  - la page n'a aucune entrée de rail (formulaire profond, fiche de détail) :
-    //    on déplie le premier groupe utile plutôt que de laisser un rail muet.
-    var repereeAilleurs = document.querySelector('#nav-espace [aria-current="page"]');
-    if (!courant && !repereeAilleurs) {
-      courant = document.querySelector(
-        "#nav-espace details.nav-espace__groupe:not(.nav-espace__groupe--site)"
-      );
-    }
-    groupes.forEach(function (details) {
-      details.open = details === courant;
-    });
-  }
-
-  gererGroupes();
+  // Le rail tient en neuf entrées : « Mon espace » et « Gestion » restent ouverts.
+  // Seul « Le site » (liens publics, visible en mobile) se replie, pour ne pas
+  // doubler la hauteur du tiroir. Sans JS, il s'ouvre au toucher comme tout <details>.
 })();

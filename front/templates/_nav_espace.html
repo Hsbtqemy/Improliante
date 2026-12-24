@@ -1,20 +1,52 @@
 {% comment %}
 Navigation de l'espace connecté (membre + bureau).
-- Chaque groupe est un <details> repliable. navigation.js ne laisse ouvert que le
-  groupe de la page courante — en desktop comme en mobile : le rail comptait sinon
-  dix-neuf entrées dépliées en permanence pour un membre du bureau.
-- Une entrée peut vivre HORS groupe (« Vue d'ensemble ») : la page est alors
-  repérée dans le rail sans qu'aucun groupe s'ouvre. navigation.js distingue ce
-  cas de l'écran sans entrée du tout (formulaire profond), où il déplie le premier
-  groupe utile.
+- Deux groupes, toujours ouverts : « Mon espace » (quatre entrées) et « Gestion »
+  (cinq, bureau seulement). Les écrans voisins se rejoignent par les onglets de
+  chaque page, pas par une entrée de plus ici.
+- Budget et assemblées n'apparaissent que si la fonction est cochée dans les
+  réglages (`fonctions`, context processor backoffice).
 - Desktop : rail latéral. Mobile : ce même bloc sert de tiroir unique, ouvert par
   le burger de l'en-tête (base.html). Le groupe « Le site » (liens publics)
-  n'apparaît qu'en mobile, où l'en-tête public est masqué.
-Attendu dans le contexte : `est_bureau` (context processor backoffice).
+  n'apparaît qu'en mobile, où l'en-tête public est masqué ; navigation.js le replie.
+Attendu dans le contexte : `est_bureau`, `section`, `fonctions`.
 {% endcomment %}
 <nav id="nav-espace" class="nav-espace" aria-label="Navigation de l'espace connecté">
-  {% with vn=request.resolver_match.view_name %}
-  <details class="nav-espace__groupe nav-espace__groupe--site" open>
+  <details class="nav-espace__groupe" open>
+    <summary class="nav-espace__titre">Mon espace</summary>
+    <ul class="nav-espace__liste">
+      <li><a href="{% url 'espace_membre:tableau_de_bord' %}"{% if section == 'accueil' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-graphique"></use></svg><span>Accueil</span></a></li>
+      <li><a href="{% url 'espace_membre:mes_projets' %}"{% if section == 'creations' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-etoile"></use></svg><span>Mes spectacles et dates</span></a></li>
+      <li><a href="{% url 'espace_membre:mes_fichiers' %}"{% if section == 'documents' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-dossier"></use></svg><span>Documents</span></a></li>
+      {# « Ma page » n'est qu'un formulaire : une adhésion terminée n'y a rien à lire (SEC-05). #}
+      {% if peut_ecrire_espace %}
+      <li><a href="{% url 'espace_membre:mon_profil' %}"{% if section == 'ma_page' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-profil"></use></svg><span>Ma page</span></a></li>
+      {% endif %}
+      {% if fonctions.module_assemblees %}
+      <li><a href="{% url 'espace_membre:mes_convocations' %}"{% if section == 'convocations' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-enveloppe"></use></svg><span>Mes convocations</span></a></li>
+      {% endif %}
+    </ul>
+  </details>
+
+  {% if est_bureau %}
+    <details class="nav-espace__groupe" open>
+      <summary class="nav-espace__titre">Gestion</summary>
+      <ul class="nav-espace__liste">
+      <li><a href="{% url 'backoffice:tableau_de_bord' %}"{% if section == 'a_faire' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-bouclier"></use></svg><span>À faire</span></a></li>
+      <li><a href="{% url 'backoffice:liste_evenements' %}"{% if section == 'programmation' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-calendrier"></use></svg><span>Agenda et spectacles</span></a></li>
+      <li><a href="{% url 'backoffice:liste_membres' %}"{% if section == 'membres' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-membres"></use></svg><span>Membres et cotisations</span></a></li>
+      <li><a href="{% url 'backoffice:facturation' %}"{% if section == 'pieces' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-document-check"></use></svg><span>Factures et devis</span></a></li>
+      {% if fonctions.module_budget %}
+      <li><a href="{% url 'backoffice:budget_transactions' %}"{% if section == 'budget' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-balance"></use></svg><span>Budget</span></a></li>
+      {% endif %}
+      {% if fonctions.module_assemblees %}
+      <li><a href="{% url 'backoffice:gouvernance_reunions' %}"{% if section == 'assemblees' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-ruban"></use></svg><span>Assemblées</span></a></li>
+      {% endif %}
+      <li><a href="{% url 'backoffice:parametres_identite' %}"{% if section == 'reglages' %} aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-reglages"></use></svg><span>Réglages</span></a></li>
+      </ul>
+    </details>
+  {% endif %}
+
+  <details class="nav-espace__groupe nav-espace__groupe--site">
     <summary class="nav-espace__titre">Le site</summary>
     <ul class="nav-espace__liste">
       <li><a href="{% url 'vitrine:accueil' %}"><svg class="ico" aria-hidden="true"><use href="#ico-globe"></use></svg><span>Accueil</span></a></li>
@@ -31,73 +63,4 @@ Attendu dans le contexte : `est_bureau` (context processor backoffice).
       </li>
     </ul>
   </details>
-
-  <details class="nav-espace__groupe" open>
-    <summary class="nav-espace__titre">Mon espace</summary>
-    <ul class="nav-espace__liste">
-      <li><a href="{% url 'espace_membre:tableau_de_bord' %}" {% if vn == 'espace_membre:tableau_de_bord' %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-graphique"></use></svg><span>Tableau de bord</span></a></li>
-      <li><a href="{% url 'espace_membre:mes_projets' %}" {% if vn == 'espace_membre:mes_projets' or vn == 'espace_membre:creer_projet' or vn == 'espace_membre:voir_projet' or vn == 'espace_membre:editer_projet' %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-etoile"></use></svg><span>Mes projets</span></a></li>
-      <li><a href="{% url 'espace_membre:mes_evenements' %}" {% if vn == 'espace_membre:mes_evenements' or vn == 'espace_membre:creer_evenement' or vn == 'espace_membre:voir_evenement' or vn == 'espace_membre:editer_evenement' %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-calendrier"></use></svg><span>Mes événements</span></a></li>
-      <li><a href="{% url 'espace_membre:mes_convocations' %}" {% if vn == 'espace_membre:mes_convocations' or vn == 'espace_membre:detail_convocation' %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-enveloppe"></use></svg><span>Mes convocations</span></a></li>
-      <li><a href="{% url 'espace_membre:mes_fichiers' %}" {% if vn == 'espace_membre:mes_fichiers' or vn == 'espace_membre:dossier_membre' or vn == 'espace_membre:editer_dossier_membre' or vn == 'espace_membre:dossier_commun' or vn == 'espace_membre:editer_dossier_commun' or vn == 'espace_membre:dossier_association' or vn == 'espace_membre:editer_dossier_association' %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-dossier"></use></svg><span>Fichiers</span></a></li>
-      {# « Mon profil » n'est qu'un formulaire : une adhésion terminée n'y a rien à lire (SEC-05). #}
-      {% if peut_ecrire_espace %}<li><a href="{% url 'espace_membre:mon_profil' %}" {% if vn == 'espace_membre:mon_profil' %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-profil"></use></svg><span>Mon profil</span></a></li>{% endif %}
-    </ul>
-  </details>
-
-  {% if est_bureau %}
-    {% comment %}
-      « Vue d'ensemble » vit HORS groupe, exprès : c'est la racine de l'espace de
-      gestion, pas un de ses domaines. Elle formait avant, avec « Modération », un
-      groupe « Gestion » — c'est-à-dire un groupe portant le nom de l'espace tout
-      entier, à côté de cinq groupes qui en étaient de vrais sous-ensembles. La
-      modération, elle, statue sur des événements et des projets : sa place est dans
-      « Programmation ».
-      navigation.js sait qu'une page repérée ici n'ouvre aucun groupe.
-    {% endcomment %}
-    <ul class="nav-espace__liste nav-espace__solo">
-      <li><a href="{% url 'backoffice:tableau_de_bord' %}" {% if vn == 'backoffice:tableau_de_bord' %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-graphique"></use></svg><span>Vue d'ensemble</span></a></li>
-    </ul>
-
-    <details class="nav-espace__groupe" open>
-      <summary class="nav-espace__titre">Programmation</summary>
-      <ul class="nav-espace__liste">
-        <li><a href="{% url 'backoffice:liste_evenements' %}" {% if vn == 'backoffice:liste_evenements' or vn == 'backoffice:creer_evenement' or vn == 'backoffice:editer_evenement' %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-calendrier"></use></svg><span>Événements</span></a></li>
-        <li><a href="{% url 'backoffice:liste_projets' %}" {% if vn == 'backoffice:liste_projets' or vn == 'backoffice:creer_projet' or vn == 'backoffice:editer_projet' %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-etoile"></use></svg><span>Projets</span></a></li>
-        <li><a href="{% url 'backoffice:file_moderation' %}" {% if vn == 'backoffice:file_moderation' %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-bouclier"></use></svg><span>Modération</span></a></li>
-      </ul>
-    </details>
-
-    <details class="nav-espace__groupe" open>
-      <summary class="nav-espace__titre">Finances</summary>
-      <ul class="nav-espace__liste">
-        <li><a href="{% url 'backoffice:finances' %}" {% if vn == 'backoffice:finances' %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-graphique"></use></svg><span>Aperçu</span></a></li>
-        <li><a href="{% url 'backoffice:facturation' %}" {% if vn == 'backoffice:facturation' or 'facture' in vn or 'devis' in vn or 'client' in vn %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-document-check"></use></svg><span>Facturation</span></a></li>
-        <li><a href="{% url 'backoffice:liste_adhesions' %}" {% if 'adhesion' in vn or 'recu' in vn %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-adhesion"></use></svg><span>Cotisations &amp; reçus</span></a></li>
-        <li><a href="{% url 'backoffice:budget_transactions' %}" {% if 'budget' in vn %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-balance"></use></svg><span>Budget</span></a></li>
-      </ul>
-    </details>
-
-    <details class="nav-espace__groupe" open>
-      <summary class="nav-espace__titre">Vie associative</summary>
-      <ul class="nav-espace__liste">
-        <li><a href="{% url 'backoffice:gouvernance_reunions' %}" {% if vn == 'backoffice:gouvernance_reunions' %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-ruban"></use></svg><span>Gouvernance</span></a></li>
-        <li><a href="{% url 'backoffice:liste_membres' %}" {% if vn == 'backoffice:liste_membres' or vn == 'backoffice:creer_membre' or vn == 'backoffice:editer_membre' or vn == 'backoffice:ouvrir_acces_membre' %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-membres"></use></svg><span>Membres</span></a></li>
-        <li><a href="{% url 'backoffice:equipe_bureau' %}" {% if vn == 'backoffice:equipe_bureau' %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-badge"></use></svg><span>Équipe du bureau</span></a></li>
-        <li><a href="{% url 'backoffice:fichiers_membres' %}" {% if vn == 'backoffice:fichiers_membres' %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-enveloppe"></use></svg><span>Fichiers transmis</span></a></li>
-        <li><a href="{% url 'backoffice:messages_contact' %}" {% if vn == 'backoffice:messages_contact' %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-enveloppe"></use></svg><span>Messages reçus</span></a></li>
-      </ul>
-    </details>
-
-    <details class="nav-espace__groupe" open>
-      <summary class="nav-espace__titre">Réglages</summary>
-      <ul class="nav-espace__liste">
-        <li><a href="{% url 'backoffice:parametres_identite' %}" {% if vn == 'backoffice:parametres_identite' %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-reglages"></use></svg><span>Identité légale</span></a></li>
-        <li><a href="{% url 'backoffice:parametres_site' %}" {% if vn == 'backoffice:parametres_site' %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-globe"></use></svg><span>Textes du site</span></a></li>
-        <li><a href="{% url 'backoffice:parametres_contact' %}" {% if vn == 'backoffice:parametres_contact' %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-enveloppe"></use></svg><span>Page Contact</span></a></li>
-        <li><a href="{% url 'backoffice:parametres_signataires' %}" {% if vn == 'backoffice:parametres_signataires' or vn == 'backoffice:editer_signataire' %}aria-current="page"{% endif %}><svg class="ico" aria-hidden="true"><use href="#ico-badge"></use></svg><span>Signataires</span></a></li>
-      </ul>
-    </details>
-  {% endif %}
-  {% endwith %}
 </nav>

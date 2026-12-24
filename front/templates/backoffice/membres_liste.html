@@ -4,13 +4,15 @@
 
 {% block contenu %}
   <header class="page-tete">
-    <span class="page-tete__eyebrow">Gestion · Vie associative</span>
-    <h1>Membres</h1>
+    <span class="page-tete__eyebrow">Gestion</span>
+    <h1>Membres et cotisations</h1>
     <p class="page-tete__sous">
       Personnes connues de l'association (membres, adhérents). L'accès en ligne est
       facultatif : une personne peut exister sans compte de connexion.
     </p>
   </header>
+
+  {% include "backoffice/_cotisations_nav.html" with actif='membres' %}
 
   <p>
     <a class="lien-bouton lien-bouton--primaire" href="{% url 'backoffice:creer_membre' %}">

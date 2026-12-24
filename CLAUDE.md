@@ -16,8 +16,14 @@ vit dans `docs/cahier-des-charges-asso.md` — s'y référer pour toute question
 
 Application web pour une association de spectacle vivant, à trois faces partageant une base :
 - **Front public** : présentation (asso, membres, spectacles/projets), agenda, galerie, contact.
-- **Espace membre** (connecté) : statut d'adhésion, reçus fiscaux, documents, convocations, propositions.
-- **Back-office** (rôles) : documents/GED, facturation, budget, gouvernance (AG).
+- **Espace membre** (connecté) : accueil, ses spectacles et dates, documents, sa page.
+- **Back-office** (rôles) : à faire, agenda et spectacles, membres et cotisations, factures et devis, réglages.
+
+**Fonctions en veille** (décision du 24 décembre 2026) : budget, assemblées et reçus fiscaux
+sont codés et testés mais **absents des menus** tant que le bureau ne les coche pas dans
+Réglages → Fonctions (`ParametresAssociation.module_*`, exposés aux gabarits par `fonctions`).
+Tout nouvel écran de ces domaines respecte la même case. La règle d'ensemble : une petite
+association, donc **pas d'entrée de menu ni d'étape de plus** sans demande explicite.
 
 Priorité du projet : **sur-mesure et flexible**. Détails → `docs/cahier-des-charges-asso.md`.
 
@@ -48,8 +54,8 @@ Priorité du projet : **sur-mesure et flexible**. Détails → `docs/cahier-des-
 │   ├── spectacles/         # Spectacle, LigneDistribution, ImageSpectacle
 │   ├── agenda/             # Evenement, Intervention, ImageEvenement
 │   ├── medias/             # Media (alt obligatoire)
-│   ├── documents/          # Dossier (arbre treebeard), Document ; services.py (versions)
-│   ├── facturation/        # Client, Devis, Facture (+ avoir), lignes ; services.py
+│   ├── documents/          # Dossier (arbre treebeard), Document, EnvoiBureau ; services.py (versions)
+│   ├── facturation/        # Client, Devis, Facture (+ avoir), ModelePiece, lignes ; services.py
 │   │                       #   (valider_facture, avoirs, PDF devis/facture)
 │   ├── budget/             # Adhesion, Saison, Transaction, Categorie, RecuFiscal ;
 │   │                       #   services.py (emettre_recu, bilan_par_categorie) ;
@@ -59,7 +65,7 @@ Priorité du projet : **sur-mesure et flexible**. Détails → `docs/cahier-des-
 │   ├── vitrine/            # front public : vues + urls, calendrier/ical, contact
 │   ├── espace_membre/      # espace connecté : projets, événements, documents,
 │   │                       #   convocations, reçus (anti-IDOR)
-│   └── backoffice/         # 3e face bureau : modération, facturation, GED, budget
+│   └── backoffice/         # 3e face bureau : à faire, programmation, factures, budget
 │                           #   (pas de modèle propre ; migration groupe « Bureau »)
 ├── front/                  # templates & assets (front public, espace membre,
 │                           #   backoffice, gabarits PDF facture/devis/recu)
@@ -100,7 +106,7 @@ Ces règles découlent du cahier des charges et doivent être respectées dans t
 4. **Numérotation des factures** : séquentielle, continue, sans trou, attribuée **à la validation** (pas à la création du brouillon). Contrainte légale.
 5. **Fichiers privés** (factures, reçus, docs membres) : servis via vue authentifiée contrôlant les droits (ou X-Accel-Redirect), jamais par URL publique devinable.
 6. **`DEBUG = False`** en production ; `manage.py check --deploy` doit passer.
-7. **Modération** : agenda, sujets de gouvernance et fiches de projets perso suivent le cycle `brouillon → proposé → publié/refusé`. Même logique réutilisée partout. **Nuance décidée** : une fiche **publiée reste éditable par son auteur** (un spectacle évolue) — la retouche part en ligne **immédiatement** et lève le drapeau `modifie_apres_publication` pour un **contrôle a posteriori** du bureau (file « à revoir »). Seul l'état **« proposé »** verrouille l'auteur, le temps du contrôle initial. La **visibilité** reste réglée par le bureau. Voir `apps/common/moderation.py` (`ETATS_MODIFIABLES_PAR_AUTEUR`, `signaler_modification_apres_publication`, `marquer_revu`).
+7. **Publication directe** (décision du 24 décembre 2026) : un membre met en ligne lui-même ses spectacles, ses dates et sa page, sans validation préalable, et les retire lui-même. Il choisit si une date est publique ou réservée aux membres. Chaque publication ou retouche lève `modifie_apres_publication` : le bureau la voit dans « Publications à regarder », et peut la corriger ou la **retirer avec un motif**. L'état `proposé` ne se crée plus ; il reste lisible pour les fiches d'avant. Voir `apps/common/moderation.py` (`publier_par_auteur`, `depublier_par_auteur`, `refuser`, `marquer_revu`).
 8. **Règles statutaires paramétrables** (quorum, majorités, max pouvoirs, vote lié à la cotisation) : dans un objet de configuration éditable en admin, **jamais codées en dur**.
 9. **Accessibilité (RGAA/WCAG AA)** et **responsive mobile-first** : HTML sémantique, unités relatives, contrastes AA. À garder présent dans tout code front.
 

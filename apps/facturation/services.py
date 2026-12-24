@@ -26,7 +26,7 @@ from apps.coeur.models import ParametresAssociation
 from apps.common import instantane as fige
 from apps.common import pdf
 
-from .models import CompteurFacture, Devis, Facture, LigneFacture
+from .models import CompteurFacture, Devis, Facture, LigneFacture, LigneModele, ModelePiece
 
 logger = logging.getLogger(__name__)
 
@@ -280,6 +280,57 @@ def creer_avoir(facture: Facture) -> Facture:
             ordre=ligne.ordre,
         )
     return avoir
+
+
+@transaction.atomic
+def annuler_facture(facture: Facture) -> Facture:
+    """Annule une facture finalisée : émet d'un coup l'avoir qui la solde.
+
+    Le geste courant tenait en trois écrans (créer l'avoir, le relire, le valider)
+    pour un résultat toujours identique. La pièce comptable est la même, avec son
+    numéro et son PDF. Renvoie l'avoir émis.
+
+    Si un avoir partiel existe déjà, l'annulation totale dépasserait ce qui reste :
+    `FactureNonAvoirable`, à compléter alors par un avoir à la main."""
+    facture = Facture.objects.select_for_update().get(pk=facture.pk)
+    if facture.avoirs.exclude(numero=None).exists():
+        raise FactureNonAvoirable(
+            "Un avoir a déjà été émis sur cette facture : créez un avoir partiel pour le reste."
+        )
+    return valider_facture(creer_avoir(facture))
+
+
+# --- Modèles -----------------------------------------------------------------
+
+CHAMPS_LIGNE = ("designation", "quantite", "prix_unitaire_ht", "taux_tva")
+
+
+@transaction.atomic
+def modele_depuis_piece(piece: Facture | Devis) -> ModelePiece:
+    """Garde l'objet, les mentions et les lignes d'une pièce comme modèle.
+
+    Le nom vient de l'objet ; un suffixe évite de refuser un second modèle du même
+    nom, puisque l'écran suivant permet de le renommer."""
+    mentions = piece.conditions if isinstance(piece, Devis) else piece.mentions_legales
+    base = (piece.objet or "Modèle sans nom")[:110]
+    nom, rang = base, 2
+    while ModelePiece.objects.filter(nom=nom).exists():
+        nom, rang = f"{base} ({rang})", rang + 1
+    modele = ModelePiece.objects.create(nom=nom, objet=piece.objet, mentions=mentions)
+    for ligne in piece.lignes.all():
+        LigneModele.objects.create(
+            modele=modele,
+            ordre=ligne.ordre,
+            **{champ: getattr(ligne, champ) for champ in CHAMPS_LIGNE},
+        )
+    return modele
+
+
+def lignes_du_modele(modele: ModelePiece) -> list[dict]:
+    """Les lignes du modèle, prêtes à préremplir un formulaire de pièce."""
+    return [
+        {champ: getattr(ligne, champ) for champ in CHAMPS_LIGNE} for ligne in modele.lignes.all()
+    ]
 
 
 @transaction.atomic

@@ -21,11 +21,18 @@ from apps.budget.models import (
     Transaction,
 )
 from apps.budget.services import emettre_recu
-from apps.coeur.models import Membre, Signataire, Utilisateur
+from apps.coeur.models import Membre, ParametresAssociation, Signataire, Utilisateur
 from apps.coeur.roles import NOM_GROUPE_BUREAU
 from apps.common.models import Moderation
 from apps.documents.models import Document, Dossier
-from apps.facturation.models import Client, Devis, Facture, LigneDevis, LigneFacture
+from apps.facturation.models import (
+    Client,
+    Devis,
+    Facture,
+    LigneDevis,
+    LigneFacture,
+    ModelePiece,
+)
 from apps.facturation.services import creer_avoir, valider_facture
 from apps.gouvernance.models import (
     BlocCompteRendu,
@@ -50,6 +57,14 @@ def _membre(username):
 
 def _staff(username="bureau"):
     return Utilisateur.objects.create_user(username=username, password="x", is_staff=True)
+
+
+def _activer(*fonctions):
+    """Active des fonctions en veille (`module_…`) dans les réglages."""
+    params = ParametresAssociation.load()
+    for fonction in fonctions:
+        setattr(params, fonction, True)
+    params.save()
 
 
 def _projet_propose(titre="Projet proposé"):
@@ -348,17 +363,20 @@ def test_dashboard_bureau_reserve_au_bureau(client, db):
     assert client.get("/bureau/").status_code == 403
 
 
-def test_dashboard_bureau_compte_les_taches_en_attente(client, db):
+def test_a_faire_ne_montre_que_ce_qui_attend(client, db):
+    client.force_login(_staff())
+    reponse = client.get("/bureau/")
+    assert reponse.context["signaux"] == []
+    assert "Rien n'attend pour l'instant" in reponse.content.decode()
+
     _projet_propose()
     _evenement_propose()
     Facture.objects.create(client=Client.objects.create(nom="X"))  # brouillon
-    client.force_login(_staff())
-    reponse = client.get("/bureau/")
-    assert reponse.status_code == 200
-    assert reponse.context["projets_a_moderer"] == 1
-    assert reponse.context["evenements_a_moderer"] == 1
-    assert reponse.context["a_moderer"] == 2
-    assert reponse.context["factures_brouillon"] == 1
+    contexte = client.get("/bureau/").context
+    assert [(s["label"], s["nombre"]) for s in contexte["signaux"]] == [
+        ("facture(s) en brouillon", 1)
+    ]
+    assert {f["genre"] for f in contexte["en_attente"]} == {"Spectacle", "Date"}
 
 
 # --- Contrôle d'accès -------------------------------------------------------
@@ -535,6 +553,7 @@ def test_pas_de_second_recu_pour_une_meme_adhesion(client, db):
     doublons), et ne figure plus dans les adhésions éligibles proposées."""
     bureau = _staff()
     membre = _membre("donateur")
+    _activer("module_recus")
     saison = Saison.objects.create(nom="2025-2026")
     adhesion = Adhesion.objects.create(
         membre=membre.membre,
@@ -774,7 +793,7 @@ def test_facture_validee_non_editable(client, db):
     valider_facture(facture)
     client.force_login(_staff())
     corps = client.get(f"/bureau/factures/{facture.pk}/").content.decode()
-    assert "n'est plus modifiable" in corps
+    assert "ne se modifie plus" in corps
 
 
 def test_telecharger_facture_brouillon_404(client, db):
@@ -1637,6 +1656,7 @@ def test_l_ecran_n_offre_pas_de_supprimer_une_adhesion_qui_porte_un_recu(client,
     """Le geste retiré ET l'adresse fermée : l'un sans l'autre fait remplir un
     écran pour rien, ou laisse passer un lien gardé en signet."""
     membre = _membre("cotisant").membre
+    _activer("module_recus")
     saison = Saison.objects.create(nom="2026")
     adhesion = Adhesion.objects.create(
         membre=membre,
@@ -1820,6 +1840,7 @@ def test_liste_adhesions_tri_et_filtre_se_combinent(client, db):
 
 def test_adhesion_eligible_propose_d_emettre_un_recu(client, db):
     membre = _membre("alice").membre
+    _activer("module_recus")
     saison = Saison.objects.create(nom="2025-2026")
     Adhesion.objects.create(
         membre=membre, saison=saison, statut=Adhesion.Statut.PAYEE, montant_verse=Decimal("30")
@@ -2821,7 +2842,9 @@ def test_l_ecran_de_confirmation_montre_la_version_enregistree(client, db):
 
     assert "Théâtre municipal" in corps
     assert "Cachet" in corps
-    assert "240" in corps  # total TTC enregistré : 2 × 100 + 20 %
+    # Total TTC enregistré : 2 × 100 + 20 %. Hors du tableau, qui défile sur
+    # téléphone : on finaliserait sinon sans voir le montant.
+    assert "240" in corps.split("</table>")[1]
     facture.refresh_from_db()
     assert facture.numero is None  # regarder ne consomme aucun numéro
 
@@ -2882,8 +2905,8 @@ def test_la_confirmation_d_une_facture_sans_ligne_n_offre_pas_d_emettre(client, 
 
     corps = client.get(f"/bureau/factures/{facture.pk}/valider/").content.decode()
 
-    assert "Confirmer et numéroter" not in corps
-    assert "sans ligne ne peut pas être émise" in corps
+    assert 'lien-bouton--primaire">Finaliser</button>' not in corps
+    assert "sans ligne ne peut pas être finalisée" in corps
 
 
 def test_la_duplication_est_reservee_au_bureau(client, db):
@@ -3019,61 +3042,50 @@ def test_le_tableau_de_bord_nomme_ce_qui_attend_une_decision(client, db):
 
     contenu = client.get("/bureau/").content.decode().split('<main id="contenu"', 1)[1]
 
-    assert "En attente d'une décision" in contenu
+    assert "Publications à regarder" in contenu
     assert "Cabaret de printemps" in contenu
 
 
-def test_chaque_page_du_rail_se_repere_une_fois_et_une_seule(client, db):
-    """Depuis que le rail ne déplie que le groupe courant, une page dont aucune
-    entrée ne porte `aria-current` ouvre le premier groupe par défaut : on perd
-    le repère de position. Ce test parcourt toutes les destinations du rail et
-    exige que chacune s'y reconnaisse **exactement une fois**.
-
-    Deux positions valides, et pas trois : dans un groupe (le groupe s'ouvre), ou
-    hors groupe (« Vue d'ensemble », racine de l'espace — aucun groupe ne
-    s'ouvre, et navigation.js doit distinguer ce cas de l'écran sans entrée du
-    tout). Ce qui reste interdit : zéro marque, deux marques, ou un marquage
-    partagé par deux groupes.
-
-    Il couvre les conditions fragiles du gabarit, du type `{% if 'facture' in
-    vn %}` : une URL renommée les casse en silence.
-    """
+@pytest.mark.parametrize("actives", [False, True])
+def test_chaque_page_du_rail_se_repere_une_fois_et_une_seule(client, db, actives):
+    """Chaque destination du rail s'y reconnaît exactement une fois : ni aucune
+    marque (on perd sa position), ni deux. Avec les fonctions en veille, puis toutes
+    actives."""
     import re
 
+    if actives:
+        _activer("module_budget", "module_assemblees", "module_recus")
     client.force_login(_staff())
     rail = client.get("/bureau/").content.decode().split('<nav id="nav-espace"', 1)[1]
     rail = rail.split("</nav>", 1)[0]
     destinations = sorted(set(re.findall(r'href="(/(?:bureau|espace)/[^"#?]*)"', rail)))
-    assert len(destinations) >= 15, f"{len(destinations)} destinations : le rail a rétréci"
+    assert len(destinations) == (12 if actives else 9)
+    assert ("Budget" in rail, "Assemblées" in rail) == (actives, actives)
 
     fautives = []
-    testees = 0
-    hors_groupe = []
     for url in destinations:
         reponse = client.get(url)
-        if reponse.status_code != 200:
+        if reponse.status_code != 200:  # écrans qui exigent une fiche membre
+            assert url.startswith("/espace/")
             continue
-        testees += 1
         corps = reponse.content.decode().split('<nav id="nav-espace"', 1)[1].split("</nav>", 1)[0]
-        # Découper sur `<details>…</details>` et NON sur `"<details"` : depuis
-        # qu'une entrée vit hors groupe, un simple split ferait porter au groupe
-        # précédent tout ce qui le suit — et un rail hors groupe passerait pour
-        # un groupe marqué. Les <details> ne s'imbriquent pas ici.
-        groupes = re.findall(r"<details\b.*?</details>", corps, re.S)
-        marques = sum('aria-current="page"' in g for g in groupes)
         total = corps.count('aria-current="page"')
         if total != 1:
             fautives.append(f"{url} → {total} entrée(s) marquée(s) dans le rail")
-        elif marques > 1:
-            fautives.append(f"{url} → {marques} groupes marqués à la fois")
-        elif marques == 0:
-            hors_groupe.append(url)
-
-    assert testees >= 15, f"{testees} pages réellement testées sur {len(destinations)}"
     assert not fautives, "position non reconnue dans le rail :\n  " + "\n  ".join(fautives)
-    # L'entrée hors groupe est une exception nommée, pas une porte ouverte : si
-    # elle s'étendait à d'autres écrans, le rail perdrait ses groupes en silence.
-    assert hors_groupe == ["/bureau/"], f"entrées hors groupe inattendues : {hors_groupe}"
+
+
+def test_les_sections_du_rail_nomment_des_ecrans_qui_existent():
+    """Une vue renommée sortirait sinon du rail en silence."""
+    from django.urls import get_resolver
+
+    from apps.backoffice.context_processors import SECTIONS
+
+    for espace, sections in SECTIONS.items():
+        connus = set(get_resolver().namespace_dict[espace][1].reverse_dict)
+        cites = [ecran for ecrans in sections.values() for ecran in ecrans]
+        assert not set(cites) - connus
+        assert len(cites) == len(set(cites)), "un écran ne vit que dans une section"
 
 
 # --- Messages de contact et signaux du tableau de bord -----------------------
@@ -3172,6 +3184,8 @@ def test_une_reunion_convoquee_et_passee_est_signalee(client, db):
         date=timezone.now() - timedelta(days=21),
     )
     client.force_login(_staff())
+    assert client.get("/bureau/").context["en_retard"] == []  # fonction en veille
+    _activer("module_assemblees")
 
     reponse = client.get("/bureau/")
     contenu = reponse.content.decode().split('<main id="contenu"', 1)[1]
@@ -3206,6 +3220,7 @@ def test_une_cotisation_payee_sans_recu_est_signalee(client, db):
     from apps.budget.models import Adhesion, Saison
     from apps.coeur.models import Membre
 
+    _activer("module_recus")
     saison = Saison.objects.create(nom="2026", date_debut="2026-01-01", date_fin="2026-12-31")
     Adhesion.objects.create(
         membre=Membre.objects.create(nom="Roux", prenom="Camille"),
@@ -3234,7 +3249,7 @@ def test_le_tableau_de_bord_signale_les_cotisations_et_les_messages(client, db):
     par_label = {s["label"]: s["nombre"] for s in signaux}
 
     assert par_label["cotisation(s) en attente de paiement"] == 1
-    assert par_label["message(s) reçu(s) à traiter"] == 1
+    assert par_label["message(s) reçu(s) par le site"] == 1
 
 
 def test_l_encart_du_bureau_s_eteint_apres_sa_propre_saisie(client, db):
@@ -3410,6 +3425,7 @@ def _adhesion_avec_recu():
 
 
 def test_annuler_un_recu_depuis_le_registre_puis_le_remplacer(client, db):
+    _activer("module_recus")
     adhesion, recu = _adhesion_avec_recu()
     client.force_login(_staff())
     url = f"/bureau/recus/{recu.pk}/annuler/"
@@ -3486,3 +3502,123 @@ def test_la_fiche_signale_un_pouvoir_sans_porteur_present(client, db):
     assert "ne compte pas au quorum" in client.get(url).content.decode()
     saisir_presence(reunion, porteur, statut="present", peut_voter=True)
     assert "ne compte pas au quorum" not in client.get(url).content.decode()
+
+
+# --- Fonctions en veille, factures et devis réunis, modèles ------------------
+
+
+def test_le_bureau_active_une_fonction_depuis_les_reglages(client, db):
+    client.force_login(_staff())
+    assert client.post("/bureau/parametres/fonctions/", {"module_budget": "on"}).status_code == 302
+    params = ParametresAssociation.load()
+    assert params.module_budget is True
+    assert params.module_assemblees is False
+
+
+def _piece(modele, nom, **champs):
+    piece = modele.objects.create(client=Client.objects.create(nom=nom), **champs)
+    ligne = LigneFacture if modele is Facture else LigneDevis
+    ligne.objects.create(
+        **{modele.__name__.lower(): piece},
+        designation="Représentation",
+        quantite=2,
+        prix_unitaire_ht=Decimal("150.50"),
+        taux_tva=Decimal("5.5"),
+    )
+    return piece
+
+
+def test_factures_et_devis_dans_une_seule_liste_brouillons_d_abord(client, db):
+    validee = _piece(Facture, "Mairie")
+    valider_facture(validee)
+    devis = _piece(Devis, "École", date=date(2020, 1, 1), statut=Devis.Statut.ENVOYE)
+    brouillon = _piece(Facture, "Théâtre")
+    client.force_login(_staff())
+
+    def liste(filtre=""):
+        return list(client.get(f"/bureau/facturation/{filtre}").context["objets"])
+
+    assert liste() == [brouillon, validee, devis]
+    assert liste("?onglet=devis") == [devis]
+    assert liste("?onglet=factures&statut=validee") == [validee]
+    assert liste("?onglet=avoirs") == []
+    assert liste("?onglet=nimporte&statut=quoi") == [brouillon, validee, devis]
+
+
+def test_d_une_facture_au_modele_puis_a_un_devis(client, db):
+    facture = _piece(Facture, "Mairie", objet="Spectacle scolaire", mentions_legales="À 30 jours")
+    client.force_login(_staff())
+    client.post(f"/bureau/factures/{facture.pk}/garder-en-modele/")
+    modele = ModelePiece.objects.get()
+    assert (modele.nom, modele.mentions) == ("Spectacle scolaire", "À 30 jours")
+    assert modele.total_ttc == facture.total_ttc
+
+    reponse = client.get(f"/bureau/devis/nouveau/?modele={modele.pk}")
+    form, formset = reponse.context["form"], reponse.context["formset"]
+    assert form["objet"].value() == "Spectacle scolaire"
+    assert form["conditions"].value() == "À 30 jours"
+    assert [ligne["designation"].value() for ligne in formset] == ["Représentation"]
+
+    # Ce que le navigateur renverrait, client et date complétés.
+    donnees = {form.add_prefix(n): form[n].value() or "" for n in form.fields}
+    donnees |= {"client": facture.client.pk, "date": "2026-10-01"}
+    donnees |= {champ.html_name: champ.value() or "" for ligne in formset for champ in ligne}
+    donnees |= {f"lignes-{cle}": 0 for cle in ("INITIAL_FORMS", "MIN_NUM_FORMS")}
+    donnees |= {"lignes-TOTAL_FORMS": 1, "lignes-MAX_NUM_FORMS": 1000}
+    assert client.post("/bureau/devis/nouveau/", donnees).status_code == 302
+    assert Devis.objects.get().total_ttc == facture.total_ttc
+
+
+def test_deux_modeles_du_meme_objet_ne_se_heurtent_pas(client, db):
+    facture = _piece(Facture, "Mairie", objet="Atelier")
+    client.force_login(_staff())
+    for _ in range(2):
+        client.post(f"/bureau/factures/{facture.pk}/garder-en-modele/")
+    assert set(ModelePiece.objects.values_list("nom", flat=True)) == {"Atelier", "Atelier (2)"}
+
+
+def test_un_modele_absent_ou_illisible_ouvre_une_facture_vide(client, db):
+    client.force_login(_staff())
+    for valeur in ("999", "abc", ""):
+        assert client.get(f"/bureau/factures/nouvelle/?modele={valeur}").status_code == 200
+
+
+def test_supprimer_un_modele_ne_touche_pas_aux_pieces(client, db):
+    facture = _piece(Facture, "Mairie", objet="Atelier")
+    client.force_login(_staff())
+    client.post(f"/bureau/factures/{facture.pk}/garder-en-modele/")
+    client.post(f"/bureau/modeles/{ModelePiece.objects.get().pk}/supprimer/")
+    assert not ModelePiece.objects.exists()
+    assert Facture.objects.get().lignes.count() == 1
+
+
+def test_annuler_une_facture_emet_l_avoir_d_un_coup(client, db):
+    facture = _piece(Facture, "Mairie")
+    valider_facture(facture)
+    client.force_login(_staff())
+    url = f"/bureau/factures/{facture.pk}/annuler/"
+    assert "ne se défait pas" in client.get(url).content.decode()
+    assert not facture.avoirs.exists()  # la page explique, elle n'émet rien
+
+    client.post(url)
+    client.post(url)  # double clic : un seul avoir
+    facture.refresh_from_db()
+    avoir = facture.avoirs.get()
+    assert facture.statut == Facture.Statut.ANNULEE
+    assert avoir.numero.startswith("A")
+    assert avoir.total_ttc == -facture.total_ttc
+
+
+def test_annuler_un_brouillon_n_emet_rien(client, db):
+    facture = _piece(Facture, "Mairie")
+    client.force_login(_staff())
+    client.post(f"/bureau/factures/{facture.pk}/annuler/")
+    assert Facture.objects.count() == 1
+
+
+@pytest.mark.parametrize(
+    "url", ["/bureau/modeles/", "/bureau/modeles/nouveau/", "/bureau/parametres/fonctions/"]
+)
+def test_les_nouveaux_ecrans_sont_reserves_au_bureau(client, db, url):
+    client.force_login(_membre("simple"))
+    assert client.get(url).status_code in (302, 403)

@@ -5,41 +5,57 @@ statut: interrompu
 
 # VIT-3 — identité visuelle de la vitrine : palette, fond, titres
 
-**Arrêté sur** — échelle des titres : le mois de l'agenda repassé au-dessus des
-titres qu'il groupe, avec la mesure qui le tient, commit `4bda993`, 13 septembre 2026.
-Avant cela : sélecteur de police de titre ajouté au panneau DEV, quatre candidates
-auto-hébergées, commit `7b37df3`, 28 août 2026.
+**Arrêté sur** — Bricolage pour les titres et grain papier pour le fond, choisis le
+24 décembre 2026 ; panneau de test retiré, fonte sous-réglée et préchargée, commit
+`0b0c943`.
 
 ## Reste
 
 ### Arbitrages
-- [x] Arrêter la palette parmi les dix-huit — **sans objet depuis le 12 septembre 2026** : les dix-huit restent offertes au visiteur, le choix n'a plus lieu d'être (voir « Décision du 12 septembre » plus bas)
-- [ ] Arrêter le fond parmi les trois (plat teinté, mesh animé, grain)
-- [ ] Arrêter la police de titre parmi les cinq (système, Fraunces, Playfair, Instrument, Bricolage)
+- [x] Arrêter la palette parmi les dix-huit — **sans objet depuis le 12 septembre 2026** : les dix-huit restent offertes au visiteur
+- [x] Arrêter le fond parmi les trois — **grain papier**, choisi le 24 décembre 2026
+- [x] Arrêter la police de titre parmi les cinq — **Bricolage**, choisie le 24 décembre 2026
 
 ### Échelle des titres
-- [x] Le mois de l'agenda passait SOUS les titres d'événements qu'il groupe — `.agenda-mois__titre` en 1.05rem contre 1.15rem pour `.agenda-carte__titre` : remis à 1.4rem, plancher du `clamp()` global des h2, comme le h2 sans classe sous lequel la même carte vit déjà sur la fiche artiste
-- [x] La mesure compare, sur les 67 pages rendues, chaque h3 au h2 qui ouvre sa section, et porte son témoin nommé : si la paire mois / carte cesse d'être comparable, elle refuse de passer plutôt que de ne rien regarder
-- [ ] Sur les écrans à rail, `.espace-grille--avec-nav h2` est en `clamp(1.15rem, 2vw, 1.4rem)` : sous 920 px de large son plancher rejoint exactement le `1.15rem` des `h3`, donc le titre de section et ce qu'il groupe font la même taille. Pas une inversion — une hiérarchie plate, qui se tranche à l'écran
-- [ ] Les étiquettes de groupe du rail sont à `0.68rem`, soit 10,88 px : décider si elles passent à `0.7rem` (11,2 px). Le contraste a déjà été arbitré (voir le commentaire de `--rail-titre`), la taille non
+- [x] Le mois de l'agenda passait SOUS les titres d'événements qu'il groupe : remis à 1.4rem
+- [x] La mesure compare, sur les 67 pages rendues, chaque h3 au h2 qui ouvre sa section, et porte son témoin nommé
+- [ ] Sur les écrans à rail, `.espace-grille--avec-nav h2` est en `clamp(1.15rem, 2vw, 1.4rem)` : sous 920 px de large son plancher rejoint le `1.15rem` des `h3`. Une hiérarchie plate, qui se tranche à l'écran
+- [ ] Les étiquettes de groupe du rail sont à `0.68rem`, soit 10,88 px : décider si elles passent à `0.7rem` (11,2 px)
 
 ### Retrait du panneau DEV
-- [ ] Le sélecteur de palette RESTE, les deux autres partent : le bloc `.theme-switch` se réduit au choix de palette, et son script ne pilote plus que `data-theme`
-- [ ] Figer fond et police dans `:root` et retirer `data-fond` / `data-titre` de `<html>` — `data-theme` reste, c'est lui qui porte la palette choisie par le visiteur
-- [ ] Purger le CSS des deux fonds écartés. **Pas les palettes** : les dix-huit sont servies
-- [ ] Ne garder que le `.woff2` retenu dans `front/static/fonts/` ; supprimer les trois autres et leurs `@font-face`
+- [x] Le sélecteur de palette reste, les deux autres partent : `.theme-switch` se réduit aux couleurs, replié sous « Couleurs du site »
+- [x] Fond et police figés dans `:root`, `data-fond` / `data-titre` retirés de `<html>`
+- [x] CSS des deux fonds écartés purgé
+- [x] Un seul `.woff2` dans `front/static/fonts/`
 
 ### Mise en production de la fonte
-- [ ] Sous-régler la fonte retenue sur le latin utilisé par le site, et vérifier que le fichier reste sous 30 ko
-- [ ] Précharger la fonte (`<link rel="preload" as="font" crossorigin>`) dans `base.html`
-- [ ] Calculer `size-adjust` / `ascent-override` sur la police de repli et vérifier au DevTools que le CLS des pages à gros titre reste à 0
+- [x] Fonte sous-réglée sur le latin utilisé : 26 ko, sous les 30 visés
+- [x] Fonte préchargée dans `base.html`
+- [ ] Vérifier au DevTools que le CLS des pages à gros titre reste à 0 : la police de repli porte `size-adjust` et `ascent-override`, calculés mais non mesurés dans un navigateur
+
+### Audit impeccable du 24 décembre 2026 (81 pages, 13/20)
+- [x] Affiches et portraits en carte étirés à 1200 px : `height: auto`, et un test pour toute classe passée à `_image.html`
+- [x] Textes d'accent illisibles en mode sombre sur 58 pages : 0 écart AA remesuré sur les 81 pages, et sur huit pages avec les dix-huit palettes, en clair et en sombre
+- [x] « Finaliser la facture » : le total tient à l'écran à 390 px
+- [x] « Couleurs du site » ne recouvre plus la case de consentement de la page Contact à l'ouverture
+- [ ] Le voile des portraits « À la une » couvre toute la largeur du panneau, les noms alignés en bas
+- [ ] Les tableaux qui défilent (bilan, facture) s'atteignent au clavier
+- [ ] Sur 390 px, les actions des tableaux de gestion sont visibles sans défilement latéral
+- [ ] À 320 px avec texte maximal et espacement, agenda, accueil membre et Documents ne débordent pas
+- [ ] Le bureau emploie les mots des menus : spectacle, date, cotisation
 
 ### Vérifications
 - [ ] Contrôler le rendu des titres longs sur 375 px (« Politique de confidentialité », titres de spectacles)
-- [ ] Vérifier le contraste AA des titres sur la palette retenue, la fonte retenue en place
-- [ ] Regarder à l'écran les dix-huit palettes en mode sombre : le test les mesure, mais il mesure la couleur, pas la lisibilité d'ensemble
+- [ ] Regarder à l'écran les dix-huit palettes en mode sombre : le test mesure la couleur, pas la lisibilité d'ensemble
 
 ## Contexte
+
+**Décision du 24 décembre 2026.** Choix fait sur un comparateur montrant les vraies
+pages publiques, ordinateur et téléphone. Bricolage : du caractère sans l'air
+« littéraire » des trois serifs, et lisible en petit. Grain papier : une matière
+discrète, sans l'animation du mesh ni la platitude du fond uni. Écartés : Fraunces,
+Playfair, Instrument, la police système ; le fond plat et le mesh animé. Ce qui suit
+est l'historique d'avant cette décision.
 
 **Ce qu'un détecteur externe verse aux deux arbitrages restants (13 septembre
 2026).** `impeccable`, installé dans le harnais (`docs/outils-agent.md`), a un avis

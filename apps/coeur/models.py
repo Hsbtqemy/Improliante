@@ -38,6 +38,12 @@ class Utilisateur(AbstractUser):
         verbose_name = "utilisateur"
         verbose_name_plural = "utilisateurs"
 
+    @property
+    def nom_lisible(self) -> str:
+        """Le nom de la personne s'il est connu, sinon l'identifiant du compte."""
+        membre = getattr(self, "membre", None)
+        return str(membre) if membre else self.get_full_name() or self.username
+
 
 class ContenuPublicArtiste(models.Model):
     """Les champs éditoriaux qu'un artiste donne à voir sur sa page publique.
@@ -458,6 +464,25 @@ class ParametresAssociation(models.Model):
         max_length=200,
         blank=True,
         help_text="Ex. « TVA non applicable, art. 293 B du CGI » (association non assujettie).",
+    )
+
+    # Fonctions que l'association peut mettre en veille. Une fonction masquée
+    # quitte les menus et les rappels ; ses données et ses adresses demeurent, et
+    # la recocher suffit à la retrouver telle quelle (décision du 24 déc. 2026).
+    module_budget = models.BooleanField(
+        "budget",
+        default=False,
+        help_text="Recettes, dépenses, bilan de saison et aperçu des finances.",
+    )
+    module_assemblees = models.BooleanField(
+        "assemblées générales",
+        default=False,
+        help_text="Convocations, présences, pouvoirs, votes et comptes-rendus en ligne.",
+    )
+    module_recus = models.BooleanField(
+        "reçus fiscaux",
+        default=False,
+        help_text="Émission des reçus pour les dons et les cotisations.",
     )
 
     class Meta:

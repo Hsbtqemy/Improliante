@@ -1,40 +1,38 @@
 {% extends "base.html" %}
 
 {% block title %}
-  {% if projet %}Modifier « {{ projet.titre }} »{% else %}Nouveau projet{% endif %} — L'Improliante
+  {% if projet %}Modifier « {{ projet.titre }} »{% else %}Nouveau spectacle{% endif %} — L'Improliante
 {% endblock %}
 
 {% block contenu %}
   <header class="page-tete">
-    <span class="page-tete__eyebrow">Espace membre</span>
+    <span class="page-tete__eyebrow">Mon espace</span>
     {% if projet %}
       <h1>Modifier « {{ projet.titre }} »</h1>
       <p class="page-tete__sous">
         Statut :
         <span class="badge badge--{{ projet.statut_moderation }}">
-          {{ projet.get_statut_moderation_display }}
+          {{ projet.etat_pour_auteur }}
         </span>
       </p>
     {% else %}
-      <h1>Proposer un nouveau projet</h1>
+      <h1>Nouveau spectacle</h1>
     {% endif %}
   </header>
   {% if projet %}
     {% if projet.statut_moderation == "refuse" and projet.motif_refus %}
       <div class="message message--error" role="alert">
-        <strong>Projet refusé.</strong> {{ projet.motif_refus }}
-        Corrigez puis soumettez à nouveau.
+        <strong>Retiré par le bureau.</strong> {{ projet.motif_refus }}
+        Vous pouvez corriger puis publier à nouveau.
       </div>
     {% endif %}
     {% if projet.statut_moderation == "publie" %}
       <p class="message message--info" role="status">
-        Ce projet est publié : vos modifications seront mises en ligne
-        <strong>immédiatement</strong>, et le bureau en sera informé pour vérification.
+        Ce spectacle est en ligne : vos modifications paraîtront dès l'enregistrement.
       </p>
     {% endif %}
   {% endif %}
 
-  {% if editable %}
     <form method="post" class="formulaire" enctype="multipart/form-data" novalidate>
       {% csrf_token %}
       {% if form.non_field_errors %}
@@ -102,12 +100,12 @@
       </fieldset>
 
       <div class="formulaire__actions">
-        {% if peut_soumettre %}
+        {% if peut_publier %}
           <button type="submit" name="action" value="enregistrer" class="lien-bouton">
-            Enregistrer le brouillon
+            {% if projet and projet.statut_moderation != 'brouillon' %}Enregistrer sans publier{% else %}Garder en brouillon{% endif %}
           </button>
-          <button type="submit" name="action" value="soumettre" class="lien-bouton lien-bouton--primaire">
-            Soumettre à validation
+          <button type="submit" name="action" value="publier" class="lien-bouton lien-bouton--primaire">
+            Publier
           </button>
         {% else %}
           <button type="submit" name="action" value="enregistrer" class="lien-bouton lien-bouton--primaire">
@@ -116,29 +114,12 @@
         {% endif %}
       </div>
     </form>
-  {% elif est_bureau %}
-    <p>
-      Ce projet est en cours de validation par le bureau : il n'est plus modifiable
-      depuis l'espace membre. En tant que membre du bureau, vous pouvez l'éditer
-      directement dans le back-office.
-    </p>
-    <p>
-      <a class="lien-bouton lien-bouton--primaire" href="{% url 'backoffice:editer_projet' projet.pk %}">
-        Modifier dans le back-office
-      </a>
-    </p>
-  {% else %}
-    <p>
-      Ce projet est en cours de validation par le bureau : il n'est plus modifiable
-      ici. Contactez le bureau si une correction est nécessaire.
-    </p>
-  {% endif %}
 
   <p>
     {% if projet %}
       <a href="{% url 'espace_membre:voir_projet' projet.pk %}">← Retour à la fiche</a>
     {% else %}
-      <a href="{% url 'espace_membre:mes_projets' %}">← Retour à mes projets</a>
+      <a href="{% url 'espace_membre:mes_projets' %}">← Retour à mes spectacles et dates</a>
     {% endif %}
   </p>
 {% endblock %}

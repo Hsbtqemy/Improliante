@@ -1,15 +1,17 @@
 {% extends "base.html" %}
 
-{% block title %}Événements — Gestion{% endblock %}
+{% block title %}Agenda — Gestion{% endblock %}
 
 {% block contenu %}
   <header class="page-tete">
-    <span class="page-tete__eyebrow">Gestion · Programmation</span>
-    <h1>Événements</h1>
-    <p class="page-tete__sous">Créez et modifiez directement les événements de l'agenda (tous statuts).</p>
+    <span class="page-tete__eyebrow">Gestion</span>
+    <h1>Agenda et spectacles</h1>
+    <p class="page-tete__sous">Toutes les dates, celles des membres comprises.</p>
   </header>
 
-  <p><a class="lien-bouton lien-bouton--primaire" href="{% url 'backoffice:creer_evenement' %}">+ Nouvel événement</a></p>
+  {% include "backoffice/_programmation_nav.html" with actif='dates' %}
+
+  <p><a class="lien-bouton lien-bouton--primaire" href="{% url 'backoffice:creer_evenement' %}">+ Nouvelle date</a></p>
 
   <form method="get" class="filtres" role="search">
     <p class="champ">
