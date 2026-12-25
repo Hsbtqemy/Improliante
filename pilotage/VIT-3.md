@@ -24,6 +24,7 @@ request.
 - [x] L'affiche d'un spectacle non publié ne paraît ni à l'accueil ni dans l'agenda : un test le tient
 - [x] À 320 px, texte maximal et espacement compris, aucune des 14 pages mesurées ne déborde
 - [x] L'accordéon des membres « À la une » est conservé, survol compris
+- [x] Aucune page ne montre deux fois le même membre, la même date ou la même affiche ; seul l'agenda répète l'affiche d'un spectacle joué plusieurs fois
 - [ ] Passe `qa/grandes-affiches.md` jouée sur un vrai téléphone et un ordinateur
 
 ### Échelle des titres
