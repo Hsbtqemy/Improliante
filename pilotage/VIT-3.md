@@ -5,9 +5,9 @@ statut: interrompu
 
 # VIT-3 — identité visuelle de la vitrine : palette, fond, titres
 
-**Arrêté sur** — Bricolage pour les titres et grain papier pour le fond, choisis le
-24 décembre 2026 ; panneau de test retiré, fonte sous-réglée et préchargée, commit
-`0b0c943`.
+**Arrêté sur** — « Grandes affiches » sur toutes les pages publiques et « nuit
+bleue » par défaut, choisis le 25 décembre 2026 ; commit `34676a4`, à relire en pull
+request.
 
 ## Reste
 
@@ -15,6 +15,16 @@ statut: interrompu
 - [x] Arrêter la palette parmi les dix-huit — **sans objet depuis le 12 septembre 2026** : les dix-huit restent offertes au visiteur
 - [x] Arrêter le fond parmi les trois — **grain papier**, choisi le 24 décembre 2026
 - [x] Arrêter la police de titre parmi les cinq — **Bricolage**, choisie le 24 décembre 2026
+
+- [x] Arrêter la direction visuelle parmi les trois — **grandes affiches**, choisie le 25 décembre 2026
+- [x] Couleurs servies à l'arrivée : la palette 5, « nuit bleue » ; les dix-huit restent offertes
+
+### Grandes affiches
+- [x] L'accueil ouvre sur la prochaine date publique et son affiche, sans les répéter plus bas
+- [x] L'affiche d'un spectacle non publié ne paraît ni à l'accueil ni dans l'agenda : un test le tient
+- [x] À 320 px, texte maximal et espacement compris, aucune des 14 pages mesurées ne déborde
+- [x] L'accordéon des membres « À la une » est conservé, survol compris
+- [ ] Passe `qa/grandes-affiches.md` jouée sur un vrai téléphone et un ordinateur
 
 ### Échelle des titres
 - [x] Le mois de l'agenda passait SOUS les titres d'événements qu'il groupe : remis à 1.4rem
@@ -51,6 +61,14 @@ statut: interrompu
 - [ ] Regarder à l'écran les dix-huit palettes en mode sombre : le test mesure la couleur, pas la lisibilité d'ensemble
 
 ## Contexte
+
+**Décision du 25 décembre 2026.** Trois directions comparées en maquette : grandes
+affiches, programme de saison, la troupe d'abord. Retenue : grandes affiches. Un
+aplat de couleur, l'affiche en grand, la date sur fond d'accent, des angles droits.
+« Nuit bleue en plus » a été lu ainsi : la palette 5 devient celle par défaut, au
+lieu de la 1. Son aplat est rouge corail, le bleu nuit portant les pages d'artiste,
+la présentation et le pied. Pour revenir en arrière, il suffit de changer le numéro
+dans `base.html`.
 
 **Décision du 24 décembre 2026.** Choix fait sur un comparateur montrant les vraies
 pages publiques, ordinateur et téléphone. Bricolage : du caractère sans l'air
