@@ -1382,17 +1382,21 @@ th.montant {
   aspect-ratio: 3 / 4;
   object-fit: cover;
 }
-/* Sans affiche : le jour en grand sur un aplat de la couleur du site. */
+/* Sans affiche : un rond d'accent sur la couleur du site. Pas le jour, que la
+   ligne d'à côté dit déjà. */
 .agenda-carte__aplat {
-  display: grid;
-  align-items: end;
-  padding: 0.5rem 0.6rem;
-  background: var(--couleur-primaire);
-  color: #fff;
-  font-family: var(--police-titre);
-  font-size: 3.5rem;
-  line-height: 0.85;
-  letter-spacing: -0.05em;
+  display: block;
+  background: radial-gradient(
+    circle at 50% 42%,
+    var(--accent) 0 1.9rem,
+    var(--couleur-primaire) calc(1.9rem + 1px)
+  );
+}
+/* Sans image du tout : là où la page montre déjà les affiches. */
+.agenda-carte--texte {
+  grid-template-columns: minmax(0, 1fr);
+  padding-top: 0.9rem;
+  border-top: 3px solid var(--couleur-primaire);
 }
 .agenda-carte__corps {
   /* La colonne est étroite : un long mot sortait de l'écran à 320 px. */
@@ -3385,8 +3389,12 @@ summary.lien-bouton::-webkit-details-marker {
   margin: 0;
   font-weight: 600;
 }
-.panneau__bio {
+.panneau__bio,
+.panneau__projets {
   margin: 0;
+}
+.panneau__projets a {
+  color: #fff;
 }
 .panneau__liens {
   list-style: none;
@@ -3597,6 +3605,7 @@ summary.lien-bouton::-webkit-details-marker {
 
 .ticket {
   display: flex;
+  flex-wrap: wrap; /* au texte maximal, le lieu passe sous le jour */
   align-items: center;
   gap: 1rem;
   width: 100%;
@@ -3616,9 +3625,18 @@ summary.lien-bouton::-webkit-details-marker {
   line-height: 0.85;
   letter-spacing: -0.05em;
 }
+.ticket__jour small {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 1.05rem;
+  line-height: 1;
+  letter-spacing: 0;
+}
 .ticket__corps {
+  flex: 1 1 9rem;
   margin: 0;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .ticket__corps > span {
   display: block;
@@ -3755,6 +3773,11 @@ a.ticket:hover .ticket__quand {
   color: inherit;
   text-decoration: none;
 }
+.affiche-carte__titre.affiche-carte__aplat {
+  margin: 0 0 0.8rem;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  line-height: 1;
+}
 .affiche-carte__titre a::after {
   content: "";
   position: absolute;
@@ -3868,6 +3891,14 @@ a.ticket:hover .ticket__quand {
 }
 .page-publique .panneau {
   min-height: 22rem;
+}
+/* Empilé, le panneau grandit avec son texte : en position absolue, une longue
+   présentation sortait par le haut et se trouvait rognée. */
+@media (max-width: 47.999rem) {
+  .page-publique .panneau__contenu {
+    position: relative;
+    min-height: inherit;
+  }
 }
 .page-publique .panneau__nom {
   font-family: var(--police-titre);

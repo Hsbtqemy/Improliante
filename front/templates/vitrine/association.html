@@ -38,6 +38,12 @@
                 {% if membre.bio %}
                   <p class="panneau__bio">{{ membre.bio|truncatewords:30 }}</p>
                 {% endif %}
+                {% if membre.projets_en_cours %}
+                  <p class="panneau__projets">
+                    Spectacle{{ membre.projets_en_cours|pluralize }} :
+                    {% for projet in membre.projets_en_cours|slice:":3" %}<a href="{% url 'vitrine:spectacle' projet.pk %}">{{ projet.titre }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% if membre.projets_en_cours|length > 3 %}…{% endif %}
+                  </p>
+                {% endif %}
                 {% if membre.site_web or membre.liens_reseaux.all %}
                   <ul class="panneau__liens">
                     {% if membre.site_web %}
@@ -55,14 +61,14 @@
       </ul>
     {% endif %}
 
-    {% if membres %}
-      <h3>Tous les membres</h3>
+    {% if autres_membres %}
+      <h3>Les autres membres</h3>
       <ul class="cartes">
-        {% for membre in membres %}
+        {% for membre in autres_membres %}
           {% include "vitrine/_carte_membre.html" %}
         {% endfor %}
       </ul>
-    {% else %}
+    {% elif not vedette %}
       <p>La présentation des membres arrivera bientôt.</p>
     {% endif %}
   </section>

@@ -57,7 +57,7 @@
       <h2 id="titre-dates">Et ensuite</h2>
       <ul class="agenda-cartes">
         {% for e in dates_suivantes %}
-          {% include "vitrine/_carte_agenda.html" %}
+          {% include "vitrine/_carte_agenda.html" with sans_affiche=1 %}
         {% endfor %}
       </ul>
       <p class="agenda-suite"><a class="lien-bouton" href="{% url 'vitrine:agenda' %}">Tout l'agenda</a></p>

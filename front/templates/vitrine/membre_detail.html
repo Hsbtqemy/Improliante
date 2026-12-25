@@ -88,7 +88,7 @@
       {% if participations %}
         <ul class="agenda-cartes">
           {% for participation in participations %}
-            {% include "vitrine/_carte_agenda.html" with e=participation.evenement role=participation.role %}
+            {% include "vitrine/_carte_agenda.html" with e=participation.evenement role=participation.role sans_affiche=1 %}
           {% endfor %}
         </ul>
         {% if autres_participations %}

@@ -1,6 +1,7 @@
 {% comment %}
   Carte d'une date publique. Attend `e` (un Evenement) ; accepte `role`, le rôle
-  tenu par la personne dont on lit la page.
+  tenu par la personne dont on lit la page, et `sans_affiche`, pour les pages
+  qui montrent déjà les affiches des spectacles.
 
   Extraite de l'agenda pour que la fiche d'un artiste serve EXACTEMENT la même
   ligne de date : deux gabarits parallèles finiraient par diverger, et c'est
@@ -9,14 +10,14 @@
   Le spectacle passe par `spectacle_public` : une date peut être annoncée alors
   que l'œuvre est encore en brouillon, et rien de ce spectacle ne doit paraître.
 {% endcomment %}
-<li class="agenda-carte">
-  {% with affiche=e.affiche_publique %}
+<li class="agenda-carte{% if sans_affiche %} agenda-carte--texte{% endif %}">
+  {% if not sans_affiche %}{% with affiche=e.affiche_publique %}
     {% if affiche %}
       {% include "_image.html" with media=affiche classe="agenda-carte__affiche" tailles="8rem" decoratif=1 %}
     {% else %}
-      <span class="agenda-carte__aplat" aria-hidden="true">{{ e.date_debut|date:"j" }}</span>
+      <span class="agenda-carte__aplat" aria-hidden="true"></span>
     {% endif %}
-  {% endwith %}
+  {% endwith %}{% endif %}
   <div class="agenda-carte__corps">
     <p class="agenda-carte__date">
       {% if e.jour_relatif %}<span class="agenda-tag">{{ e.jour_relatif }}</span>{% endif %}

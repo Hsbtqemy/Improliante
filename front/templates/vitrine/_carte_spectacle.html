@@ -1,14 +1,12 @@
 {% comment %}
-  Carte d'un spectacle (attend la variable `spectacle`). Sans affiche, un aplat
-  porte le titre en grand : le mur garde son rythme, et rien n'a l'air manquant.
+  Carte d'un spectacle (attend la variable `spectacle`). Sans affiche, le titre
+  prend sa place en grand, sur un aplat : il n'est pas redit dessous.
 {% endcomment %}
 <li class="affiche-carte">
   {% if spectacle.affiche and spectacle.affiche.fichier %}
     {% include "_image.html" with media=spectacle.affiche classe="affiche-carte__image" tailles="(min-width: 48rem) 24rem, 70vw" %}
-  {% else %}
-    <span class="affiche-carte__aplat" aria-hidden="true">{{ spectacle.titre }}</span>
   {% endif %}
-  <h3 class="affiche-carte__titre">
+  <h3 class="affiche-carte__titre{% if not spectacle.affiche or not spectacle.affiche.fichier %} affiche-carte__aplat{% endif %}">
     <a href="{% url 'vitrine:spectacle' spectacle.pk %}">{{ spectacle.titre }}</a>
   </h3>
   <p class="affiche-carte__statut">{{ spectacle.get_statut_projet_display }}</p>

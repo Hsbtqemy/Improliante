@@ -164,12 +164,18 @@ def test_association_affiche_vedette_et_grille(client, db):
     reponse = client.get("/association/")
     corps = reponse.content.decode()
     assert "À la une" in corps  # section vedette (accordéon)
-    assert "Tous les membres" in corps  # grille exhaustive
-    assert "MembreA" in corps
+    assert "Les autres membres" not in corps  # il n'y en a pas d'autre
+    assert corps.count(">MembreA") == 1
     assert all(m.visible_sur_site for m in reponse.context["vedette"])
 
 
 def test_association_montre_les_projets_en_cours_des_membres(client, db):
+    # Six membres « à la une » remplissent l'accordéon : le porteur va en grille,
+    # où chaque projet porte son étiquette.
+    for i in range(6):
+        une = _membre(f"Une{i}", visible=True)
+        une.mis_en_avant = True
+        une.save()
     membre = _membre("MembrePorteur", visible=True)
     projet = Spectacle.objects.create(
         titre="MonProjetPerso",
@@ -1896,3 +1902,45 @@ def test_les_couleurs_par_defaut_sont_nuit_bleue(client, db):
     assert 'data-theme="5"' in client.get("/").content.decode()
     client.cookies["theme"] = "1"
     assert 'data-theme="1"' in client.get("/").content.decode()
+
+
+def test_l_association_montre_chaque_membre_une_seule_fois(client, db):
+    """La vedette puis les autres : personne en double, personne d'oublié."""
+    attendus = {_membre(f"Membre{i:02}", visible=True).pk for i in range(10)}
+
+    reponse = client.get("/association/")
+
+    vedette = [m.pk for m in reponse.context["vedette"]]
+    autres = [m.pk for m in reponse.context["autres_membres"]]
+    assert autres
+    assert len(vedette + autres) == len(attendus)
+    assert set(vedette + autres) == attendus
+
+
+def test_la_fiche_d_un_spectacle_ne_repete_pas_ses_deux_premieres_dates(client, db):
+    spectacle = Spectacle.objects.create(
+        titre="Tournee", statut_moderation=Spectacle.StatutModeration.PUBLIE
+    )
+    dates = [
+        _date_publique(dans_jours=i + 1, titre=f"Etape{i}", spectacle=spectacle) for i in range(4)
+    ]
+
+    corps = client.get(f"/spectacles/{spectacle.pk}/").content.decode()
+
+    for date in dates:
+        assert corps.count(f'href="/agenda/{date.pk}/"') == 1
+
+
+def test_l_accueil_ne_montre_pas_deux_fois_la_meme_affiche(client, db):
+    spectacle = Spectacle.objects.create(
+        titre="EnTournee",
+        affiche=_media_image(),
+        statut_moderation=Spectacle.StatutModeration.PUBLIE,
+        statut_projet=Spectacle.StatutProjet.A_L_AFFICHE,
+    )
+    for i in range(3):
+        _date_publique(dans_jours=i + 1, titre="EnTournee", spectacle=spectacle)
+
+    corps = client.get("/").content.decode()
+
+    assert corps.split("<main")[1].count("<img") == 1

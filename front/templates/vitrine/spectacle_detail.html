@@ -62,9 +62,9 @@
     {% endif %}
 
     {% if prochaines_dates|length > 2 %}
-      <h2>Prochaines dates</h2>
+      <h2>Dates suivantes</h2>
       <ul class="liste-dates">
-        {% for evenement in prochaines_dates %}
+        {% for evenement in prochaines_dates|slice:"2:" %}
           <li>
             <a href="{% url 'vitrine:evenement' evenement.pk %}">{{ evenement.date_debut|date:"l j F Y" }}, {{ evenement.date_debut|date:"G\hi" }}</a>
             {% firstof evenement.lieu_texte evenement.lieu.nom as lieu_nom %}

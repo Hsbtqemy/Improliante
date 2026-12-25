@@ -264,7 +264,8 @@ def association(request):
     """Présentation de l'association et de ses membres publics.
 
     Deux niveaux : une vedette (accordéon) de quelques membres — « à la une »
-    puis complétée au hasard — et la grille exhaustive de tous les visibles."""
+    puis complétée au hasard — et la grille des autres. Personne n'est montré
+    deux fois, et à eux deux ils couvrent tous les membres visibles."""
     # Projets en cours d'un membre : spectacles qu'il porte, publiés et non
     # archivés — attachés en `projets_en_cours` pour éviter les requêtes N+1.
     projets_en_cours = (
@@ -280,13 +281,18 @@ def association(request):
         )
         .order_by("nom", "prenom")
     )
+    visibles = {membre.pk: membre for membre in membres}
+    vedette = membres_en_vedette()
+    for membre in vedette:
+        complet = visibles.pop(membre.pk, None)
+        membre.projets_en_cours = complet.projets_en_cours if complet else []
     return render(
         request,
         "vitrine/association.html",
         {
             "association": ParametresAssociation.load(),
-            "membres": membres,
-            "vedette": membres_en_vedette(),
+            "autres_membres": list(visibles.values()),
+            "vedette": vedette,
         },
     )
 

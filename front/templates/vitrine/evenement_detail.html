@@ -12,9 +12,9 @@
       <p class="hero__retour"><a href="{% url 'vitrine:agenda' %}">← Tout l'agenda</a></p>
       <h1 class="hero__titre">{{ evenement.titre }}</h1>
       <div class="ticket">
-        <span class="ticket__jour" aria-hidden="true">{{ evenement.date_debut|date:"j" }}</span>
+        <span class="ticket__jour">{{ evenement.date_debut|date:"j" }} <small>{{ evenement.date_debut|date:"F Y" }}</small></span>
         <p class="ticket__corps">
-          <span class="ticket__quand">{{ evenement.date_debut|date:"l j F Y" }}, {{ evenement.date_debut|date:"G\hi" }}{% if evenement.date_fin %} – {{ evenement.date_fin|date:"G\hi" }}{% endif %}</span>
+          <span class="ticket__quand">{{ evenement.date_debut|date:"l"|capfirst }}, {{ evenement.date_debut|date:"G\hi" }}{% if evenement.date_fin %} – {{ evenement.date_fin|date:"G\hi" }}{% endif %}</span>
           {% firstof evenement.lieu_texte evenement.lieu.nom as lieu_nom %}
           {% if lieu_nom %}
             <span class="ticket__lieu">{{ lieu_nom }}{% if evenement.lieu.ville %} — {{ evenement.lieu.ville }}{% endif %}</span>
@@ -65,7 +65,7 @@
     {% endcomment %}
     {% if spectacle %}
       <p>
-        <a class="lien-bouton" href="{% url 'vitrine:spectacle' spectacle.pk %}">Découvrir « {{ spectacle.titre }} »</a>
+        <a class="lien-bouton" href="{% url 'vitrine:spectacle' spectacle.pk %}">{% if spectacle.titre == evenement.titre %}Découvrir le spectacle{% else %}Découvrir « {{ spectacle.titre }} »{% endif %}</a>
       </p>
     {% endif %}
   </article>

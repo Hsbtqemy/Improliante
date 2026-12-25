@@ -180,10 +180,7 @@ def prochaines_participations(membre, *, maintenant=None):
             evenement__date_debut__gte=maintenant or timezone.now(),
         )
         .select_related(
-            "evenement",
-            "evenement__lieu",
-            "evenement__spectacle__affiche",
-            "evenement__affiche",
+            "evenement", "evenement__lieu", "evenement__spectacle", "evenement__affiche"
         )
         .order_by("evenement__date_debut")
     )
