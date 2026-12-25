@@ -1,6 +1,6 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="fr" class="{{ classes_confort }}" data-theme="{% firstof request.GET.theme request.COOKIES.theme '1' %}">
+<html lang="fr" class="{{ classes_confort }}" data-theme="{% firstof request.GET.theme request.COOKIES.theme '5' %}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -36,7 +36,7 @@
 
     <link rel="stylesheet" href="{% static 'css/site.css' %}" />
   </head>
-  <body class="{% if request.user.is_authenticated and request.resolver_match and request.resolver_match.namespace in 'espace_membre backoffice' %}layout-espace{% endif %}">
+  <body class="{% if request.user.is_authenticated and request.resolver_match and request.resolver_match.namespace in 'espace_membre backoffice' %}layout-espace{% else %}page-publique{% endif %}{% block classe_page %}{% endblock %}">
     <a class="lien-evitement" href="#contenu">Aller au contenu principal</a>
     {% include "_icones_svg.html" %}
 
@@ -128,7 +128,7 @@
           · <a href="{% url 'vitrine:contact' %}">Contact</a>
         </p>
         {# Dans le pied, jamais flottant : il cachait la case de consentement de Contact. Offert au visiteur, retenu dans un cookie par le script ci-dessous. #}
-        {% firstof request.GET.theme request.COOKIES.theme '1' as theme_actif %}
+        {% firstof request.GET.theme request.COOKIES.theme '5' as theme_actif %}
         <details class="theme-switch">
           <summary>Couleurs du site</summary>
           <div class="theme-switch__choix" role="group" aria-label="Choisir les couleurs du site">

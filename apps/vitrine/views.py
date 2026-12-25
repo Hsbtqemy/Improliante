@@ -39,20 +39,40 @@ _EVT_PUBLIC = Evenement.Visibilite.PUBLIC
 
 
 def accueil(request):
-    """Page d'accueil : à l'affiche + créations en cours."""
+    """Page d'accueil : la prochaine date en tête, puis les spectacles et les suivantes."""
     # `select_related` : les cartes montrent l'affiche, donc sans lui chaque
     # spectacle allait chercher son média — six requêtes pour six cartes, à
     # chaque visite de la page la plus vue du site.
     publies = Spectacle.objects.filter(statut_moderation=_PUBLIE).select_related("affiche")
-    contexte = {
-        "association": ParametresAssociation.load(),
-        "a_l_affiche": publies.filter(statut_projet=Spectacle.StatutProjet.A_L_AFFICHE)[:6],
-        "en_creation": publies.filter(
+    a_l_affiche = list(publies.filter(statut_projet=Spectacle.StatutProjet.A_L_AFFICHE)[:6])
+    en_creation = list(
+        publies.filter(
             statut_projet__in=[
                 Spectacle.StatutProjet.EN_CREATION,
                 Spectacle.StatutProjet.EN_REPETITION,
             ]
-        )[:6],
+        )[:6]
+    )
+    dates = list(_evenements_a_venir()[:4])
+    prochaine = dates[0] if dates else None
+
+    # La grande affiche est celle de la prochaine date. Sans date annoncée, la
+    # page s'ouvre sur le premier spectacle à l'affiche qui a une image.
+    if prochaine:
+        en_tete, affiche = prochaine.spectacle_public, prochaine.affiche_publique
+    else:
+        en_tete = next((s for s in a_l_affiche if s.affiche and s.affiche.fichier), None)
+        affiche = en_tete.affiche if en_tete else None
+
+    contexte = {
+        "association": ParametresAssociation.load(),
+        "prochaine": prochaine,
+        "dates_suivantes": dates[1:],
+        "affiche": affiche,
+        "spectacle_en_tete": en_tete,
+        # Le spectacle déjà montré en grand n'est pas répété juste dessous.
+        "a_l_affiche": [s for s in a_l_affiche if s != en_tete],
+        "en_creation": [s for s in en_creation if s != en_tete],
         "instagram": derniers_posts_instagram(8),
     }
     return render(request, "vitrine/accueil.html", contexte)
@@ -93,14 +113,19 @@ def detail_spectacle(request, pk: int):
     L'historique des représentations est une autre page, avec son propre titre,
     et il n'existe pas encore (FRONT-04)."""
     spectacle = get_object_or_404(Spectacle.objects.filter(statut_moderation=_PUBLIE), pk=pk)
-    prochaines_dates = spectacle.representations.filter(
-        statut_moderation=Evenement.StatutModeration.PUBLIE,
-        visibilite=Evenement.Visibilite.PUBLIC,
-        date_debut__gte=timezone.now(),
-    ).order_by("date_debut")
+    prochaines_dates = (
+        spectacle.representations.filter(
+            statut_moderation=Evenement.StatutModeration.PUBLIE,
+            visibilite=Evenement.Visibilite.PUBLIC,
+            date_debut__gte=timezone.now(),
+        )
+        .select_related("lieu")
+        .order_by("date_debut")
+    )
     contexte = {
         "spectacle": spectacle,
         "prochaines_dates": prochaines_dates,
+        "distribution": spectacle.distribution.select_related("membre__photo", "membre__user"),
         "og_image": seo.image_partage(request, spectacle.affiche),
         "jsonld": seo.spectacle_json_ld(request, spectacle),
     }
@@ -110,7 +135,7 @@ def detail_spectacle(request, pk: int):
 def detail_evenement(request, pk: int):
     """Fiche d'un événement public (404 sinon) — la date partageable de l'agenda."""
     evenement = get_object_or_404(
-        Evenement.objects.select_related("lieu", "spectacle", "affiche"),
+        Evenement.objects.select_related("lieu", "spectacle__affiche", "affiche"),
         pk=pk,
         statut_moderation=_EVT_PUBLIE,
         visibilite=_EVT_PUBLIC,
@@ -134,6 +159,16 @@ def detail_evenement(request, pk: int):
 
 def _evenements_publics():
     return Evenement.objects.filter(statut_moderation=_EVT_PUBLIE, visibilite=_EVT_PUBLIC)
+
+
+def _evenements_a_venir():
+    """Dates publiques à venir, avec tout ce que leur carte affiche."""
+    return (
+        _evenements_publics()
+        .filter(date_debut__gte=timezone.now())
+        .select_related("affiche", "spectacle__affiche", "lieu")
+        .order_by("date_debut")
+    )
 
 
 def agenda(request):
@@ -165,12 +200,7 @@ def _agenda_par_mois(request) -> list[dict]:
     pour signaler les dates imminentes."""
     aujourdhui = timezone.localdate()
     demain = aujourdhui + timedelta(days=1)
-    evenements = list(
-        _evenements_publics()
-        .filter(date_debut__gte=timezone.now())
-        .select_related("affiche", "spectacle", "lieu")
-        .order_by("date_debut")
-    )
+    evenements = list(_evenements_a_venir())
     for evenement in evenements:
         jour = timezone.localtime(evenement.date_debut).date()
         evenement.jour_relatif = (

@@ -7,75 +7,66 @@
 {% block og_description %}{{ evenement.description|truncatewords:30 }}{% endblock %}
 
 {% block contenu %}
-  <p><a href="{% url 'vitrine:agenda' %}">← Retour à l'agenda</a></p>
-
-  <header class="page-tete">
-    <span class="page-tete__eyebrow">Agenda</span>
-    <h1>{{ evenement.titre }}</h1>
-  </header>
-
-  <article class="fiche">
-    <div class="fiche-spectacle__corps">
-      {% if evenement.affiche and evenement.affiche.fichier %}
-        <div class="fiche-spectacle__col-affiche">
-          {% include "_image.html" with media=evenement.affiche classe="fiche-spectacle__affiche" tailles="(min-width: 48rem) 30rem, 90vw" prioritaire=1 %}
+  <header class="hero">
+    <div class="hero__texte">
+      <p class="hero__retour"><a href="{% url 'vitrine:agenda' %}">← Tout l'agenda</a></p>
+      <h1 class="hero__titre">{{ evenement.titre }}</h1>
+      <div class="ticket">
+        <span class="ticket__jour" aria-hidden="true">{{ evenement.date_debut|date:"j" }}</span>
+        <p class="ticket__corps">
+          <span class="ticket__quand">{{ evenement.date_debut|date:"l j F Y" }}, {{ evenement.date_debut|date:"G\hi" }}{% if evenement.date_fin %} – {{ evenement.date_fin|date:"G\hi" }}{% endif %}</span>
+          {% firstof evenement.lieu_texte evenement.lieu.nom as lieu_nom %}
+          {% if lieu_nom %}
+            <span class="ticket__lieu">{{ lieu_nom }}{% if evenement.lieu.ville %} — {{ evenement.lieu.ville }}{% endif %}</span>
+          {% endif %}
+        </p>
+      </div>
+      {% comment %}
+        Inscription : seulement si une jauge est renseignée. L'état complet est
+        annoncé ici plutôt que derrière un clic — envoyer quelqu'un remplir un
+        formulaire pour lui refuser sa place au bout est une perte de temps.
+      {% endcomment %}
+      {% if restantes is not None %}
+        <div class="encart">
+          {% if evenement.a_commence %}
+            <p>Les réservations sont closes : la date est passée.</p>
+          {% elif restantes %}
+            <p>
+              <strong>{{ restantes }}</strong> place{{ restantes|pluralize }} encore
+              disponible{{ restantes|pluralize }} sur {{ evenement.places_max }}.
+            </p>
+            <p>
+              <a class="lien-bouton lien-bouton--primaire"
+                 href="{% url 'vitrine:inscription_evenement' evenement.pk %}">Réserver ma place</a>
+            </p>
+          {% else %}
+            <p><strong>Complet.</strong> Toutes les places de cet événement sont réservées.</p>
+          {% endif %}
         </div>
       {% endif %}
-
-      <div class="fiche-spectacle__col-infos">
-        <p class="fiche__meta">
-          <svg class="ico" aria-hidden="true"><use href="#ico-horloge"></use></svg>
-          <span class="sr-only">Le </span>{{ evenement.date_debut|date:"l j F Y" }}, {{ evenement.date_debut|date:"G\hi" }}{% if evenement.date_fin %} – {{ evenement.date_fin|date:"G\hi" }}{% endif %}
-        </p>
-
-        {% firstof evenement.lieu_texte evenement.lieu.nom as lieu_nom %}
-        {% if lieu_nom %}
-          <p class="fiche__meta">
-            <svg class="ico" aria-hidden="true"><use href="#ico-lieu"></use></svg>
-            {{ lieu_nom }}{% if evenement.lieu.ville %} — {{ evenement.lieu.ville }}{% endif %}
-          </p>
-        {% endif %}
-
-        {% comment %}
-          `spectacle` vaut le spectacle rattaché SEULEMENT s'il est publié : une
-          date peut être annoncée avant l'œuvre, et le lien mènerait alors à une
-          page introuvable.
-        {% endcomment %}
-        {% if spectacle %}
-          <p class="agenda-carte__spectacle">
-            ↳ Représentation de
-            <a href="{% url 'vitrine:spectacle' spectacle.pk %}">{{ spectacle.titre }}</a>
-          </p>
-        {% endif %}
-
-        {% if evenement.description %}
-          {{ evenement.description|linebreaks }}
-        {% endif %}
-
-        {% comment %}
-          Inscription : seulement si une jauge est renseignée. L'état complet est
-          annoncé ici plutôt que derrière un clic — envoyer quelqu'un remplir un
-          formulaire pour lui refuser sa place au bout est une perte de temps.
-        {% endcomment %}
-        {% if restantes is not None %}
-          <div class="encart">
-            {% if evenement.a_commence %}
-              <p>Les réservations sont closes : la date est passée.</p>
-            {% elif restantes %}
-              <p>
-                <strong>{{ restantes }}</strong> place{{ restantes|pluralize }} encore
-                disponible{{ restantes|pluralize }} sur {{ evenement.places_max }}.
-              </p>
-              <p>
-                <a class="lien-bouton lien-bouton--primaire"
-                   href="{% url 'vitrine:inscription_evenement' evenement.pk %}">Réserver ma place</a>
-              </p>
-            {% else %}
-              <p><strong>Complet.</strong> Toutes les places de cet événement sont réservées.</p>
-            {% endif %}
-          </div>
-        {% endif %}
-      </div>
     </div>
+    {% with affiche=evenement.affiche_publique %}
+      {% if affiche %}
+        <div class="hero__image">
+          {% include "_image.html" with media=affiche classe="hero__affiche" tailles="(min-width: 48rem) 28rem, 90vw" prioritaire=1 %}
+        </div>
+      {% endif %}
+    {% endwith %}
+  </header>
+
+  <article class="fiche fiche--suite">
+    {% if evenement.description %}
+      <div class="lecture lecture--chapeau">{{ evenement.description|linebreaks }}</div>
+    {% endif %}
+    {% comment %}
+      `spectacle` vaut le spectacle rattaché SEULEMENT s'il est publié : une
+      date peut être annoncée avant l'œuvre, et le lien mènerait alors à une
+      page introuvable.
+    {% endcomment %}
+    {% if spectacle %}
+      <p>
+        <a class="lien-bouton" href="{% url 'vitrine:spectacle' spectacle.pk %}">Découvrir « {{ spectacle.titre }} »</a>
+      </p>
+    {% endif %}
   </article>
 {% endblock %}

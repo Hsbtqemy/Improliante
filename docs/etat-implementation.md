@@ -19,6 +19,16 @@ export iCal), galerie, page association + fiches membres visibles, contact
 persistés en base). Panneau d'accessibilité (préférences en cookie, classes
 appliquées sur `<html>`, JS externe sans inline).
 
+**« Grandes affiches »** (VIT-3) : chaque page publique ouvre sur un aplat d'un
+bord à l'autre, soit le bandeau simple `.page-tete`, soit le grand bandeau
+`.hero` avec affiche ou portrait (accueil et fiches). La couleur de l'aplat vient
+des variables `--champ` et `--champ-texte`, mesurées en AA sur chaque palette. Les
+règles sont portées par `body.page-publique` : l'espace connecté garde ses cartes.
+La date sur fond d'accent est une seule inclusion, `vitrine/_ticket.html`.
+L'accueil met en tête la prochaine date publique et son affiche, sans les répéter
+plus bas ; l'affiche passe toujours par `Evenement.affiche_publique`, qui tait
+celle d'un spectacle non publié. Palette par défaut : la 5, « nuit bleue ».
+
 **Ce qu'une page publique annonce, et ce qu'elle tait** (VIT-4) :
 `apps/agenda/services.py::prochaines_participations` construit les prochaines
 dates d'un membre à partir des seules `Intervention` explicites sur un événement

@@ -99,6 +99,17 @@ class Evenement(Horodatage, Moderation):
         return self.date_debut <= timezone.now()
 
     @property
+    def affiche_publique(self):
+        """L'affiche de la date, à défaut celle du spectacle rattaché s'il est
+        publié. `None` quand il n'y a rien à montrer : un média encore privé n'a
+        pas de `fichier` et compte pour rien."""
+        spectacle = self.spectacle_public
+        for media in (self.affiche, spectacle.affiche if spectacle else None):
+            if media and media.fichier:
+                return media
+        return None
+
+    @property
     def spectacle_public(self):
         """Le spectacle rattaché **s'il est lui-même publié**, sinon `None`.
 
