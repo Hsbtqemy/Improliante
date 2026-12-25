@@ -37,7 +37,7 @@
 
   {% if objets %}
     <div class="tableau-wrap">
-      <table class="tableau">
+      <table class="tableau tableau--fiches">
         <thead>
           <tr>
             <th scope="col">Pièce</th>
@@ -62,15 +62,17 @@
                   <span class="ged-doc__desc">Devis{% if obj.numero %} {{ obj.numero }}{% endif %}</span>
                 </td>
               {% endif %}
-              <td>{{ obj.client }}</td>
-              <td>{{ obj.date|date:"d/m/Y" }}</td>
-              <td><span class="badge badge--{{ obj.statut }}">{{ obj.get_statut_display }}</span></td>
-              <td class="montant">{{ obj.total_ttc|floatformat:2 }} €</td>
-              <td>
+              <td data-label="Client">{{ obj.client }}</td>
+              <td data-label="Date">{{ obj.date|date:"d/m/Y" }}</td>
+              <td data-label="Statut"><span class="badge badge--{{ obj.statut }}">{{ obj.get_statut_display }}</span></td>
+              <td data-label="Total TTC" class="montant">{{ obj.total_ttc|floatformat:2 }} €</td>
+              <td data-label="PDF">
                 {% if not obj.type_piece %}
                   <a href="{% url 'backoffice:telecharger_devis' pk=obj.pk %}">PDF<span class="sr-only"> du devis {{ obj.numero }}</span></a>
                 {% elif obj.statut != 'brouillon' %}
                   <a href="{% url 'backoffice:telecharger_facture' pk=obj.pk %}">PDF<span class="sr-only"> de {{ obj.numero }}</span></a>
+                {% else %}
+                  —
                 {% endif %}
               </td>
             </tr>

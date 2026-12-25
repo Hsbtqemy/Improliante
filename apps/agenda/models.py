@@ -13,6 +13,7 @@ import uuid
 
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
 from apps.common.models import Horodatage, Moderation
 
@@ -91,6 +92,11 @@ class Evenement(Horodatage, Moderation):
 
     def __str__(self) -> str:
         return self.titre
+
+    @property
+    def a_commence(self) -> bool:
+        """Vrai dès l'heure de début passée : on ne réserve plus."""
+        return self.date_debut <= timezone.now()
 
     @property
     def spectacle_public(self):

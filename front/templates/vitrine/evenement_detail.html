@@ -59,7 +59,9 @@
         {% endcomment %}
         {% if restantes is not None %}
           <div class="encart">
-            {% if restantes %}
+            {% if evenement.a_commence %}
+              <p>Les réservations sont closes : la date est passée.</p>
+            {% elif restantes %}
               <p>
                 <strong>{{ restantes }}</strong> place{{ restantes|pluralize }} encore
                 disponible{{ restantes|pluralize }} sur {{ evenement.places_max }}.

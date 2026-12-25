@@ -489,6 +489,9 @@ def inscription_evenement(request, pk: int):
     evenement = _evenement_public_ou_404(pk)
     if evenement.places_max is None:
         raise Http404  # aucune jauge : l'événement n'ouvre pas d'inscription
+    if evenement.a_commence:
+        messages.info(request, "Les réservations sont closes : la date est passée.")
+        return redirect("vitrine:evenement", pk=evenement.pk)
 
     form = InscriptionEvenementForm(request.POST or None)
     if request.method == "POST" and form.is_valid():

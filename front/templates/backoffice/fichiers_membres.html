@@ -22,7 +22,7 @@
         {% with documents=d.documents.all %}
           {% if documents %}
             <div class="tableau-wrap">
-              <table class="tableau">
+              <table class="tableau tableau--fiches">
                 <thead>
                   <tr>
                     <th scope="col">Document</th>
@@ -40,8 +40,8 @@
                         </span>
                         {% if doc.description %}<span class="ged-doc__desc">{{ doc.description }}</span>{% endif %}
                       </td>
-                      <td class="ged-doc__modif">{{ doc.date_creation|date:"d/m/Y" }}</td>
-                      <td>
+                      <td data-label="Ajouté le" class="ged-doc__modif">{{ doc.date_creation|date:"d/m/Y" }}</td>
+                      <td data-label="Action">
                         <div class="ged-doc__actions">
                           <a class="lien-bouton" href="{% url 'espace_membre:telecharger_document' pk=doc.pk %}">Télécharger</a>
                         </div>

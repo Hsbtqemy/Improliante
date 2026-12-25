@@ -10,6 +10,7 @@
   </header>
 
   {% if projets_a_revoir or evenements_a_revoir %}
+    <h2 class="sr-only">À regarder</h2>
     <ul class="liste-projets">
       {% for projet in projets_a_revoir %}
         <li class="carte-projet">

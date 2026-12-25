@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}{% if fiche %}Modifier « {{ fiche.titre }} »{% else %}Nouvel événement{% endif %} — Gestion{% endblock %}
+{% block title %}{% if fiche %}Modifier « {{ fiche.titre }} »{% else %}Nouvelle date{% endif %} — Gestion{% endblock %}
 
 {% block contenu %}
-  <p><a href="{% url 'backoffice:liste_evenements' %}">← Événements</a></p>
+  <p><a href="{% url 'backoffice:liste_evenements' %}">← Dates</a></p>
   <header class="page-tete">
     <span class="page-tete__eyebrow">Gestion</span>
-    <h1>{% if fiche %}Modifier l'événement{% else %}Nouvel événement{% endif %}</h1>
+    <h1>{% if fiche %}Modifier la date{% else %}Nouvelle date{% endif %}</h1>
     {% if fiche %}
       <p class="page-tete__sous">
         Statut : <span class="badge badge--{{ fiche.statut_moderation }}">{{ fiche.get_statut_moderation_display }}</span>
@@ -46,7 +46,7 @@
           Jauge de {{ fiche.places_max }} place{{ fiche.places_max|pluralize }} : le public
           peut réserver depuis la fiche publique.
         {% else %}
-          Aucune jauge renseignée : cet événement n'ouvre pas d'inscription.
+          Aucune jauge renseignée : cette date n'ouvre pas d'inscription.
         {% endif %}
       </p>
       <a class="lien-bouton" href="{% url 'backoffice:inscriptions_evenement' fiche.pk %}">
@@ -56,9 +56,9 @@
 
     <section class="bloc-secondaire" aria-labelledby="t-suppr">
       <h2 id="t-suppr">Supprimer</h2>
-      <form method="post" action="{% url 'backoffice:supprimer_evenement' fiche.pk %}" onsubmit="return confirm('Supprimer définitivement cet événement ?');">
+      <form method="post" action="{% url 'backoffice:supprimer_evenement' fiche.pk %}" onsubmit="return confirm('Supprimer définitivement cette date ?');">
         {% csrf_token %}
-        <button type="submit" class="lien-bouton lien-bouton--discret">Supprimer l'événement</button>
+        <button type="submit" class="lien-bouton lien-bouton--discret">Supprimer la date</button>
       </form>
     </section>
   {% endif %}

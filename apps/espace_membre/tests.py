@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
@@ -10,6 +11,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from django.utils.html import escape
 from django.utils.timezone import make_aware
+from PIL import Image
 
 from apps.agenda.models import Evenement, ImageEvenement
 from apps.budget.models import Adhesion, RecuFiscal, Saison
@@ -25,7 +27,7 @@ from apps.coeur.services import brouillon_de, brouillon_en_attente
 from apps.common.models import Moderation
 from apps.documents import services as doc_services
 from apps.documents.models import Document, Dossier, EnvoiBureau
-from apps.espace_membre.forms import PageArtisteForm
+from apps.espace_membre.forms import PageArtisteForm, ProjetMembreForm
 from apps.gouvernance.models import Pouvoir, Presence, Reunion, Sujet
 from apps.medias.models import Media
 from apps.spectacles.models import ImageSpectacle, Spectacle
@@ -3210,3 +3212,34 @@ def test_le_porteur_qui_se_decommande_et_son_mandant_sont_avertis(client, db):
     client.post(url, {"statut": Presence.Statut.PRESENT})
     reponse = client.post(url, {"statut": Presence.Statut.ABSENT}, follow=True)
     assert "Prévenez cette personne" in reponse.content.decode()
+
+
+def test_une_ancienne_version_suit_les_droits_de_la_version_courante(client, db):
+    """Document « Membres » remplacé, puis passé en « Privé » : l'ancienne version
+    restait téléchargeable par qui en avait gardé l'adresse."""
+    membre = _membre("alice")
+    v1 = _document(Document.Confidentialite.MEMBRES, titre="Contrat")
+    v2 = doc_services.remplacer_document(v1, fichier=SimpleUploadedFile("v2.pdf", b"v2"))
+    adresse = f"/espace/documents/{v1.pk}/telecharger/"
+
+    client.force_login(membre.user)
+    assert client.get(adresse).status_code == 200
+
+    v2.confidentialite = Document.Confidentialite.PRIVE
+    v2.save()
+    assert client.get(adresse).status_code == 404
+
+    client.force_login(_staff())
+    assert client.get(adresse).status_code == 200
+
+
+def test_une_photo_que_le_site_ne_sait_pas_montrer_est_refusee(client, db):
+    """Un TIFF ne s'affiche pas dans un navigateur, et partait en ligne avec sa
+    position GPS : le traitement ne sait pas le nettoyer."""
+    tampon = io.BytesIO()
+    Image.new("RGB", (50, 50)).save(tampon, "TIFF")
+    form = ProjetMembreForm(
+        {"titre": "Pièce", "affiche_alt": "Affiche"},
+        {"affiche_fichier": SimpleUploadedFile("scan.tiff", tampon.getvalue())},
+    )
+    assert "JPEG" in form.errors["affiche_fichier"][0]

@@ -64,6 +64,7 @@ from apps.common.moderation import (
 )
 from apps.common.pagination import paginer
 from apps.common.pdf import RenduPDFIndisponible
+from apps.common.requetes import cle_entiere
 from apps.documents.models import Document, Dossier, EnvoiBureau
 from apps.documents.services import VersionPerimee, marquer_envoi_traite
 from apps.facturation.models import Client, Devis, Facture, ModelePiece
@@ -112,6 +113,7 @@ from apps.gouvernance.services import (
     resultat_resolution,
     retirer_pouvoir,
     saisir_presence,
+    voix_en_trop,
 )
 from apps.spectacles import services as spectacles_services
 from apps.spectacles.models import Spectacle
@@ -550,12 +552,7 @@ def equipe_bureau(request):
     superutilisateur) ne dépend pas de lui (cf. apps.coeur.roles.est_bureau)."""
     groupe, _ = Group.objects.get_or_create(name=NOM_GROUPE_BUREAU)
     if request.method == "POST":
-        user_pk = request.POST.get("utilisateur")
-        user = (
-            Utilisateur.objects.filter(pk=user_pk).first()
-            if user_pk and user_pk.isdigit()
-            else None
-        )
+        user = Utilisateur.objects.filter(pk=cle_entiere(request.POST.get("utilisateur"))).first()
         if user is None:
             messages.error(request, "Utilisateur introuvable.")
         elif request.POST.get("action") == "ajouter":
@@ -681,10 +678,15 @@ def editer_membre(request, pk):
     # déjà les valeurs reçues sur l'instance. Lire plus bas, c'était lire
     # l'après en croyant lire l'avant — et le brouillon ne suivait jamais.
     contenu_avant = dict(membre.contenu_public)
-    form = MembreForm(request.POST or None, instance=membre, edition=True)
+    form = MembreForm(
+        request.POST or None,
+        instance=membre,
+        edition=True,
+        email_reserve=coeur_services.email_reserve(membre, request.user),
+    )
     if request.method == "POST" and form.is_valid():
         form.save()
-        coeur_services.synchroniser_compte(membre)
+        coeur_services.synchroniser_compte(membre, par=request.user)
         coeur_services.aligner_brouillon_apres_saisie(membre, contenu_avant)
         messages.success(request, "Fiche mise à jour.")
         return redirect("backoffice:liste_membres")
@@ -782,7 +784,7 @@ def file_moderation(request):
 def moderer_projet(request, pk):
     """Publie un projet proposé, ou retire un projet du site."""
     projet = get_object_or_404(Spectacle, pk=pk)
-    _appliquer_decision(request, projet, libelle="Le projet")
+    _appliquer_decision(request, projet, libelle="Spectacle")
     return redirect("backoffice:file_moderation")
 
 
@@ -798,7 +800,7 @@ def moderer_evenement(request, pk):
             return redirect("backoffice:file_moderation")
         # Le bureau fixe la visibilité au moment de la validation (cf. modèle).
         evenement.visibilite = visibilite
-    _appliquer_decision(request, evenement, libelle="L'événement")
+    _appliquer_decision(request, evenement, libelle="Date")
     return redirect("backoffice:file_moderation")
 
 
@@ -808,7 +810,7 @@ def marquer_projet_revu(request, pk):
     """Le bureau acquitte une modification post-publication d'un projet."""
     projet = get_object_or_404(Spectacle, pk=pk)
     marquer_revu(projet, par=request.user)
-    messages.success(request, f"Le projet « {projet} » est vu.")
+    messages.success(request, f"Spectacle « {projet} » : vu.")
     return redirect("backoffice:file_moderation")
 
 
@@ -818,7 +820,7 @@ def marquer_evenement_revu(request, pk):
     """Le bureau acquitte une modification post-publication d'un événement."""
     evenement = get_object_or_404(Evenement, pk=pk)
     marquer_revu(evenement, par=request.user)
-    messages.success(request, f"L'événement « {evenement} » est vu.")
+    messages.success(request, f"Date « {evenement} » : vue.")
     return redirect("backoffice:file_moderation")
 
 
@@ -828,10 +830,10 @@ def _appliquer_decision(request, fiche, *, libelle: str) -> None:
     try:
         if action == "valider":
             valider(fiche, par=request.user)
-            messages.success(request, f"{libelle} « {fiche} » a été publié.")
+            messages.success(request, f"{libelle} « {fiche} » : en ligne.")
         elif action == "refuser":
             refuser(fiche, par=request.user, motif=request.POST.get("motif", ""))
-            messages.success(request, f"{libelle} « {fiche} » a été retiré du site.")
+            messages.success(request, f"{libelle} « {fiche} » : hors ligne.")
         else:
             messages.error(request, "Action inconnue.")
     except TransitionModerationInvalide as exc:
@@ -946,7 +948,7 @@ def editer_evenement(request, pk):
 def supprimer_evenement(request, pk):
     evenement = get_object_or_404(Evenement, pk=pk)
     evenement.delete()
-    messages.success(request, "Événement supprimé.")
+    messages.success(request, "Date supprimée.")
     return redirect("backoffice:liste_evenements")
 
 
@@ -1024,7 +1026,7 @@ def editer_projet(request, pk):
 def supprimer_projet(request, pk):
     projet = get_object_or_404(Spectacle, pk=pk)
     projet.delete()
-    messages.success(request, "Projet supprimé.")
+    messages.success(request, "Spectacle supprimé.")
     return redirect("backoffice:liste_projets")
 
 
@@ -1072,13 +1074,9 @@ def creer_recu(request):
     Une seule voie pour les deux cas (saisie manuelle et depuis un
     enregistrement) : le formulaire est simplement pré-rempli quand une
     adhésion source est fournie (`?adhesion=<pk>`)."""
-    adhesion_pk = request.POST.get("adhesion") or request.GET.get("adhesion")
+    adhesion_pk = cle_entiere(request.POST.get("adhesion") or request.GET.get("adhesion"))
     # Paramètre non numérique → aucune adhésion source (évite un 500 sur ?adhesion=abc).
-    adhesion = (
-        get_object_or_404(Adhesion, pk=adhesion_pk)
-        if adhesion_pk and adhesion_pk.isdigit()
-        else None
-    )
+    adhesion = get_object_or_404(Adhesion, pk=adhesion_pk) if adhesion_pk else None
 
     if request.method == "POST":
         form = RecuFiscalForm(request.POST)
@@ -1317,8 +1315,7 @@ def garder_en_modele(request, genre, pk):
 
 def _modele_demande(request) -> ModelePiece | None:
     """Le modèle désigné par `?modele=` (absent ou illisible : aucun)."""
-    pk = request.GET.get("modele", "")
-    return ModelePiece.objects.filter(pk=pk).first() if pk.isdecimal() else None
+    return ModelePiece.objects.filter(pk=cle_entiere(request.GET.get("modele"))).first()
 
 
 def _formset_prerempli(formset_cls, piece, modele):
@@ -1767,7 +1764,7 @@ def messages_contact(request):
     Par défaut on montre les non traités : c'est ce qui appelle une action.
     """
     if request.method == "POST":
-        message = get_object_or_404(MessageContact, pk=request.POST.get("message"))
+        message = get_object_or_404(MessageContact, pk=cle_entiere(request.POST.get("message")))
         message.traite = request.POST.get("action") == "traiter"
         message.save(update_fields=["traite"])
         messages.success(
@@ -1862,9 +1859,9 @@ def _editer_adhesion(request, *, adhesion):
                 with transaction.atomic():
                     objet.save()
             except IntegrityError:
-                form.add_error(None, "Cette personne a déjà une adhésion pour cette saison.")
+                form.add_error(None, "Cette personne a déjà une cotisation pour cette saison.")
             else:
-                messages.success(request, "Adhésion enregistrée.")
+                messages.success(request, "Cotisation enregistrée.")
                 return redirect("backoffice:liste_adhesions")
 
     return render(
@@ -1898,7 +1895,7 @@ def supprimer_adhesion_vue(request, pk):
     except AdhesionAvecRecu as exc:
         messages.error(request, str(exc))
     else:
-        messages.success(request, "Adhésion supprimée.")
+        messages.success(request, "Cotisation supprimée.")
     return redirect("backoffice:liste_adhesions")
 
 
@@ -1910,8 +1907,8 @@ def _saison_demandee(request, defaut_premiere=False):
 
     On valide que le paramètre est numérique : un `?saison=abc` ne doit pas
     provoquer d'erreur de conversion de type côté PostgreSQL (500)."""
-    saison_pk = request.GET.get("saison")
-    if saison_pk and saison_pk.isdigit():
+    saison_pk = cle_entiere(request.GET.get("saison"))
+    if saison_pk is not None:
         return Saison.objects.filter(pk=saison_pk).first()
     return Saison.objects.first() if defaut_premiere else None
 
@@ -1942,8 +1939,8 @@ def budget_transactions(request):
     statut = request.GET.get("statut")
     if statut in Transaction.Statut.values:
         transactions = transactions.filter(statut=statut)
-    categorie_pk = request.GET.get("categorie")
-    if categorie_pk and categorie_pk.isdigit():
+    categorie_pk = cle_entiere(request.GET.get("categorie"))
+    if categorie_pk is not None:
         transactions = transactions.filter(categorie_id=categorie_pk)
 
     page = paginer(request, transactions)
@@ -2238,10 +2235,7 @@ def gouvernance_saisir_presence(request, pk):
 @require_POST
 def gouvernance_preremplir_votes(request, pk):
     reunion = get_object_or_404(Reunion, pk=pk)
-    saison_pk = request.POST.get("saison")
-    saison = (
-        Saison.objects.filter(pk=saison_pk).first() if saison_pk and saison_pk.isdigit() else None
-    )
+    saison = Saison.objects.filter(pk=cle_entiere(request.POST.get("saison"))).first()
     try:
         nb = preremplir_droit_de_vote(reunion, saison=saison)
         messages.success(
@@ -2317,11 +2311,18 @@ def gouvernance_ajouter_resolution(request, pk):
     form = ResolutionForm(request.POST, reunion=reunion)
     if form.is_valid():
         try:
-            enregistrer_resolution(reunion, form.save(commit=False))
+            resolution = enregistrer_resolution(reunion, form.save(commit=False))
         except ReunionClose as exc:
             messages.error(request, str(exc))
         else:
             messages.success(request, "Résolution enregistrée.")
+            surplus = voix_en_trop(resolution)
+            if surplus:
+                messages.warning(
+                    request,
+                    f"{surplus} voix de plus que de votants présents ou représentés : "
+                    "vérifiez le décompte ou la liste des participants.",
+                )
     else:
         messages.error(request, "Résolution invalide.")
     return _vers_reunion(reunion.pk, "#t-resolutions")

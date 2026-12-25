@@ -12,6 +12,23 @@ from django import forms
 # Taille maximale d'une image téléversée (5 Mio). Le type « réel » est validé
 # par `ImageField` (Pillow décode le fichier) ; on borne ici le poids.
 TAILLE_MAX_IMAGE = 5 * 1024 * 1024
+# Les formats qu'un navigateur affiche. Pillow en ouvre bien d'autres (TIFF, PSD…),
+# invisibles sur le site et publiés avec leurs métadonnées, position GPS comprise.
+FORMATS_IMAGE = {"JPEG", "MPO", "PNG", "WEBP", "AVIF", "GIF"}
+
+
+def valider_image(fichier) -> None:
+    """Refuse une image trop lourde, ou d'un format que le site ne sait pas montrer.
+
+    `fichier.image` est posé par `ImageField` : c'est le format RÉEL, lu dans le
+    contenu, pas l'extension."""
+    if not fichier:
+        return
+    if fichier.size > TAILLE_MAX_IMAGE:
+        raise forms.ValidationError("Image trop volumineuse (5 Mio maximum).")
+    image = getattr(fichier, "image", None)
+    if image is not None and image.format not in FORMATS_IMAGE:
+        raise forms.ValidationError("Choisissez une image JPEG, PNG, WebP, AVIF ou GIF.")
 
 
 class ImagesFicheFormMixin(forms.Form):
@@ -62,19 +79,14 @@ class ImagesFicheFormMixin(forms.Form):
         """Champs d'ajout d'une image de galerie (fichier + alt)."""
         return [self["galerie_fichier"], self["galerie_alt"]]
 
-    @staticmethod
-    def _valider_taille(fichier) -> None:
-        if fichier and fichier.size > TAILLE_MAX_IMAGE:
-            raise forms.ValidationError("Image trop volumineuse (5 Mio maximum).")
-
     def clean_affiche_fichier(self):
         fichier = self.cleaned_data.get("affiche_fichier")
-        self._valider_taille(fichier)
+        valider_image(fichier)
         return fichier
 
     def clean_galerie_fichier(self):
         fichier = self.cleaned_data.get("galerie_fichier")
-        self._valider_taille(fichier)
+        valider_image(fichier)
         return fichier
 
     def clean(self):
@@ -110,6 +122,6 @@ def appliquer_images(fiche, form, request, service):
             fiche, donnees["galerie_fichier"], donnees["galerie_alt"], cree_par=request.user
         )
 
-    a_retirer = [i for i in request.POST.getlist("supprimer_image") if i.isdigit()]
+    a_retirer = [i for i in request.POST.getlist("supprimer_image") if i.isdecimal()]
     if a_retirer:
         service.retirer_images_galerie(fiche, a_retirer)

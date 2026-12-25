@@ -82,7 +82,7 @@ def retirer_images_galerie(evenement: Evenement, ids) -> int:
 
 
 class InscriptionFermee(Exception):
-    """L'événement n'accueille pas d'inscription (pas de jauge renseignée)."""
+    """L'événement n'accueille pas d'inscription (sans jauge, ou déjà commencé)."""
 
 
 class PlusAssezDePlaces(Exception):
@@ -120,6 +120,8 @@ def inscrire(evenement: Evenement, *, nom: str, email: str, places: int = 1) -> 
 
     if verrouille.places_max is None:
         raise InscriptionFermee("Cet événement n'accueille pas d'inscription.")
+    if verrouille.a_commence:
+        raise InscriptionFermee("Les réservations sont closes : la date est passée.")
     if places < 1:
         raise PlusAssezDePlaces("Il faut réserver au moins une place.")
 

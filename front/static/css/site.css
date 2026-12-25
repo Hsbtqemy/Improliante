@@ -70,6 +70,11 @@
 }
 
 body {
+  /* Le pied reste en bas de l'écran quand la page est courte (Galerie, Merci). */
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: var(--taille-base);
@@ -168,7 +173,8 @@ select:focus-visible,
   background: rgba(255, 255, 255, 0.1);
   text-decoration: none;
 }
-/* Burger de l'en-tête public : masqué sur desktop, affiché <48rem (navigation.js). */
+/* Burger de l'en-tête public : masqué sur desktop, affiché sous 64rem par
+   navigation.js (sous 48rem dans l'espace connecté, où il ouvre le rail). */
 .site-burger {
   display: inline-flex;
   align-items: center;
@@ -194,23 +200,25 @@ select:focus-visible,
 .site-burger[aria-expanded="true"]::before {
   content: "✕";
 }
-@media (max-width: 47.999rem) {
-  /* Menu ouvert : colonne pleine largeur sous la rangée logo + burger. */
-  #site-nav {
+@media (max-width: 63.999rem) {
+  /* Menu ouvert : colonne pleine largeur sous la rangée logo + burger. Jusqu'à la
+     tablette comprise : dépliés, les liens y prenaient trois rangées d'un en-tête
+     collant. Sans script, pas de burger, donc des liens en ligne. */
+  .site-burger:not([hidden]) ~ #site-nav {
     flex-basis: 100%;
   }
-  .site-nav {
+  .site-burger:not([hidden]) ~ #site-nav .site-nav {
     flex-direction: column;
     gap: 0.1rem;
     margin-top: 0.5rem;
   }
-  .site-nav a,
-  .nav-deconnexion,
-  .nav-deconnexion button {
+  .site-burger:not([hidden]) ~ #site-nav :is(a, .nav-deconnexion, .nav-deconnexion button) {
     display: block;
     width: 100%;
     text-align: left;
   }
+}
+@media (max-width: 47.999rem) {
   /* Pages de l'espace connecté : un seul menu (le burger pilote la nav de
      l'espace, qui contient déjà les liens publics dans son groupe « Le site »).
      On masque donc la nav publique horizontale de l'en-tête. */
@@ -240,6 +248,10 @@ select:focus-visible,
 
 main {
   padding-block: 2.5rem;
+}
+/* L'écart avec le pied, que sa marge automatique ne garantit plus. */
+body > :has(+ .site-pied) {
+  margin-bottom: 4rem;
 }
 
 /* Hero (accueil) — bloc sombre, grande typo, éclat ambre */
@@ -400,7 +412,7 @@ main {
   margin: 1.25rem 0 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
   gap: 0.75rem;
 }
 .action-carte {
@@ -530,7 +542,7 @@ main {
   margin: 0.75rem 0 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
   gap: 0.75rem;
 }
 .date-carte {
@@ -559,7 +571,7 @@ main {
 .date-carte__mois {
   display: block;
   text-transform: uppercase;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   letter-spacing: 0.05em;
 }
 .date-carte__titre {
@@ -689,7 +701,7 @@ main {
      police de titre via la règle globale h1,h2,h3 — on la fixe pour un rendu
      identique. */
   font-family: var(--police-titre);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.09em;
@@ -906,7 +918,7 @@ h3 {
 .carte__meta {
   margin: 0 0.85rem 0.9rem;
   color: var(--couleur-lien);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -930,10 +942,14 @@ h3 {
 }
 .filtres label {
   font-weight: 800;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--couleur-muet);
+}
+.filtres > *,
+.filtres select {
+  max-width: 100%;
 }
 .filtres select {
   min-height: 2.75rem; /* zone tactile ~44px */
@@ -1015,6 +1031,11 @@ h3 {
 .fiche__meta {
   color: var(--couleur-muet);
 }
+.fiche__meta .ico {
+  display: inline-block;
+  margin-right: 0.35rem;
+  vertical-align: -0.2em;
+}
 
 /* Fiche membre : portrait à gauche, parcours (spectacles / collaborations) à
    droite. Mobile : empilé. Desktop (≥48rem) : deux colonnes, photo sticky. */
@@ -1081,6 +1102,19 @@ h3 {
   /* Les longs blocs de texte restent lisibles même dans une colonne large. */
   .fiche-spectacle__col-infos p {
     max-width: var(--largeur-texte);
+  }
+}
+/* Espace connecté sur tablette : le rail prend un tiers de l'écran, l'affiche et
+   le texte ne tiennent plus côte à côte. */
+@media (min-width: 48rem) and (max-width: 61.999rem) {
+  .espace-grille--avec-nav .fiche-spectacle__corps {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .espace-grille--avec-nav .fiche-spectacle__col-affiche {
+    flex: none;
+    position: static;
+    max-width: 20rem;
   }
 }
 
@@ -1329,7 +1363,7 @@ th.montant {
 
 /* Pied de page — bandeau sombre */
 .site-pied {
-  margin-top: 4rem;
+  margin-top: auto;
   padding-block: 2.5rem;
   background: var(--ink);
   border-top: 3px solid var(--couleur-primaire);
@@ -1366,6 +1400,8 @@ th.montant {
 }
 .agenda-bascule {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   padding: 0.2rem;
   border: 1px solid var(--bordure);
   border-radius: 999px;
@@ -1458,7 +1494,7 @@ th.montant {
   border-radius: 999px;
   background: var(--couleur-primaire);
   color: #fff;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -1476,7 +1512,7 @@ th.montant {
 .agenda-carte__jsem {
   display: block;
   text-transform: uppercase;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   letter-spacing: 0.05em;
 }
 .agenda-carte__jour {
@@ -1574,7 +1610,7 @@ th.montant {
 .calendrier th {
   padding: 0.3rem;
   text-transform: uppercase;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   letter-spacing: 0.05em;
   font-weight: 700;
   color: var(--couleur-muet);
@@ -1629,7 +1665,7 @@ th.montant {
   border-radius: 0.3rem;
   background: var(--couleur-primaire-clair);
   color: var(--couleur-lien);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   line-height: 1.15;
   text-decoration: none;
 }
@@ -1657,7 +1693,7 @@ th.montant {
   text-overflow: ellipsis;
 }
 .calendrier-plus {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--couleur-muet);
   padding: 0.05rem 0.3rem;
 }
@@ -1671,7 +1707,7 @@ th.montant {
     border-spacing: 2px;
   }
   .calendrier th {
-    font-size: 0.6rem;
+    font-size: 0.75rem;
     padding: 0.15rem 0;
   }
   .calendrier td {
@@ -1680,7 +1716,7 @@ th.montant {
     padding: 0.2rem 0.15rem;
   }
   .calendrier-jour {
-    font-size: 0.72rem;
+    font-size: 0.75rem;
   }
   .calendrier-evts {
     flex-direction: row;
@@ -1705,7 +1741,7 @@ th.montant {
   .calendrier-plus {
     flex-basis: 100%;
     padding: 0;
-    font-size: 0.62rem;
+    font-size: 0.75rem;
     line-height: 1;
   }
 }
@@ -1798,7 +1834,7 @@ th.montant {
 }
 .carte-membre__tag {
   display: inline-block;
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1943,6 +1979,22 @@ th.montant {
   font-weight: 400;
   margin: 0;
 }
+/* Rendue par `_champ.html`, la case suit son libellé dans la page : on la
+   replace devant, l'aide et les erreurs passant à la ligne. */
+.champ--case > input {
+  order: -1;
+  flex: none;
+}
+.champ--case > label {
+  flex: 1 1 0;
+}
+.champ--case:has(> .champ__aide, > .champ__erreurs) {
+  flex-wrap: wrap;
+}
+.champ--case > .champ__aide,
+.champ--case > .champ__erreurs {
+  flex-basis: 100%;
+}
 /* Enveloppe des messages d'un champ : elle porte l'id référencé par
    `aria-describedby` (un seul, quel que soit le nombre d'erreurs) et laisse
    ses messages s'empiler. */
@@ -1956,6 +2008,7 @@ th.montant {
   font-size: 0.9rem;
 }
 .champ__aide {
+  overflow-wrap: anywhere;
   color: var(--couleur-muet);
   font-size: 0.9rem;
 }
@@ -2255,7 +2308,7 @@ html.anim-reduites * {
 /* Tuiles du tableau de bord bureau */
 .tuiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: 1rem;
   margin-block: 1.5rem;
   /* Le conteneur est tantôt un <div>, tantôt un <ul> (tableau de bord) : on
@@ -2317,7 +2370,7 @@ a.tuile:hover {
 }
 .finances-grille {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: 1rem;
   margin-top: 1.5rem;
 }
@@ -2784,7 +2837,7 @@ summary.lien-bouton::-webkit-details-marker {
   margin: 0 0 0.5rem;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
   gap: 0.6rem;
 }
 .ged-item__lien {
@@ -2988,7 +3041,7 @@ summary.lien-bouton::-webkit-details-marker {
   display: block;
   margin: 0.85rem 0 0.15rem;
   padding: 0.2rem 0.5rem;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.09em;
@@ -3064,6 +3117,149 @@ summary.lien-bouton::-webkit-details-marker {
   text-decoration: underline;
 }
 
+/* Trop étroit, un tableau de gestion se lit en fiches : une ligne = une carte, le
+   nom de la colonne devant chaque valeur (`data-label`). Les dernières colonnes,
+   donc « Modifier » et « Supprimer », sortaient de l'écran. C'est la place
+   OFFERTE AU TABLEAU qui décide, pas la largeur de l'écran : sur une tablette, le
+   rail en prend un tiers. */
+.tableau-wrap:has(> .tableau--fiches) {
+  container-type: inline-size;
+}
+/* À côté de son arborescence, le tableau des documents reste un tableau sur grand
+   écran, en serrant ses cellules. */
+@media (min-width: 72rem) {
+  .ged-main .tableau-wrap:has(> .tableau--fiches) {
+    container-type: normal;
+  }
+  .ged-main .tableau :is(th, td) {
+    padding-inline: 0.5rem;
+  }
+}
+@container (max-width: 46rem) {
+  .tableau--fiches,
+  .tableau--fiches tbody,
+  .tableau--fiches tfoot,
+  .tableau--fiches tbody tr,
+  .tableau--fiches td {
+    display: block;
+  }
+  .tableau--fiches {
+    background: none;
+  }
+  /* De l'en-tête ne restent que les colonnes triables : c'est là qu'on trie. */
+  .tableau--fiches thead,
+  .tableau--fiches thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.25rem;
+  }
+  .tableau--fiches thead th {
+    display: none;
+  }
+  .tableau--fiches thead th:has(a) {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--couleur-lien);
+  }
+  .tableau--fiches thead a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+  .tableau--fiches tbody tr {
+    margin-bottom: 0.75rem;
+    padding: 0.5rem 0.9rem;
+    border: 1px solid var(--bordure);
+    border-radius: var(--rayon);
+    background: var(--surface);
+  }
+  .tableau--fiches tbody td {
+    padding: 0.3rem 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .tableau--fiches tbody td:first-child {
+    font-weight: 600;
+  }
+  .tableau--fiches td[data-label] {
+    position: relative;
+    min-height: 2.1rem;
+    padding-left: 38%;
+  }
+  .tableau--fiches td[data-label]::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0;
+    width: 35%;
+    color: var(--couleur-muet);
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1.9;
+    overflow-wrap: normal;
+  }
+  /* De quoi viser au doigt, et un écart entre « Modifier » et « Supprimer ». */
+  .tableau--fiches td a,
+  .tableau--fiches td button,
+  .tableau--fiches td summary {
+    display: inline-flex;
+    align-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    margin-right: 0.75rem;
+  }
+  .tableau--fiches td .lien-bouton {
+    min-height: 2.75rem;
+  }
+  .tableau--fiches td[data-label]:has(a, button, summary)::before {
+    line-height: 2.75rem;
+  }
+  .tableau--fiches .ligne-facturation button {
+    justify-content: center;
+    margin-right: 0.35rem;
+  }
+  .tableau--fiches .ligne-facturation td input[type] {
+    min-width: 0 !important; /* les largeurs plancher ne valent que pour la grille */
+  }
+  .tableau--fiches .totaux tr {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+  }
+  .tableau--fiches .totaux th {
+    background: none;
+    color: var(--couleur-muet);
+  }
+}
+.tableau-wrap:focus-visible {
+  outline-offset: -3px; /* le conteneur coupe ce qui dépasse, contour compris */
+}
+
+/* Texte agrandi sur petit écran : un mot long se coupe au lieu de déborder. */
+@media (max-width: 47.999rem) {
+  h1,
+  h2,
+  h3 {
+    overflow-wrap: break-word;
+    hyphens: auto;
+  }
+  .finances-liens a {
+    white-space: normal;
+  }
+  .liste-etat .bouton-texte {
+    min-height: 2.75rem;
+  }
+  .txt-max .viz-part__legende li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .txt-max .viz-part__pourcent {
+    grid-column: 2 / -1;
+  }
+}
+
 /* Actions de formulaire (plusieurs boutons) */
 .formulaire__actions {
   display: flex;
@@ -3123,6 +3319,10 @@ summary.lien-bouton::-webkit-details-marker {
   padding-bottom: 0.75rem;
   border-bottom: 1px solid var(--bordure);
 }
+.reseaux-edition__item > .champ,
+.reseaux-edition__item .champ > input {
+  max-width: 100%;
+}
 .champ--etroit {
   max-width: 6rem;
 }
@@ -3137,6 +3337,7 @@ summary.lien-bouton::-webkit-details-marker {
 
 /* Section images du formulaire de projet (affiche + galerie) */
 .formulaire__images {
+  min-width: 0; /* un fieldset refuse sinon de passer sous la largeur de son contenu */
   margin-top: 1.5rem;
   padding: 1.25rem;
   border: 1px solid var(--bordure);
@@ -3251,7 +3452,7 @@ summary.lien-bouton::-webkit-details-marker {
    CheckboxSelectMultiple de Django (un <div><label> par membre). */
 #id_porteurs {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
   gap: 0.15rem 1rem;
   margin-top: 0.3rem;
 }
@@ -3350,31 +3551,37 @@ summary.lien-bouton::-webkit-details-marker {
   .panneau:focus-within {
     flex-grow: 5;
   }
-  /* Contenu à LARGEUR FIXE ancré à gauche : le texte ne se re-répartit pas
-     pendant l'animation de largeur du panneau (fini le texte qui « saute »).
-     Le panneau, en overflow:hidden, le dévoile comme un rideau en s'élargissant. */
+  /* Le voile couvre tout le panneau, quelle que soit sa largeur ; seuls les
+     détails gardent une LARGEUR FIXE, pour que leur texte ne se re-répartisse
+     pas pendant l'animation. */
   .panneau__contenu {
-    right: auto;
-    width: 20rem;
-    max-width: none;
+    gap: 0;
+    padding-inline: 0.75rem;
   }
   .panneau__nom {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: 1rem;
+    overflow-wrap: anywhere;
   }
   /* Détails révélés seulement quand le panneau est actif ; masqués du parcours
      clavier tant qu'ils sont cachés (visibility). Le nom, lui, reste visible. */
   .panneau__details {
+    /* Hauteur nulle tant qu'ils sont cachés : ils réservaient leur place, et
+       chaque nom flottait plus ou moins haut selon la longueur de la bio. */
+    width: 18rem;
+    max-height: 0;
+    overflow: hidden;
     visibility: hidden;
     opacity: 0;
     transform: translateY(0.5rem);
     transition:
+      max-height 0.3s ease,
       opacity 0.3s ease,
       transform 0.3s ease;
   }
   .panneau:hover .panneau__details,
   .panneau:focus-within .panneau__details {
+    max-height: 18rem;
+    padding-top: 0.5rem;
     visibility: visible;
     opacity: 1;
     transform: none;
@@ -3947,12 +4154,12 @@ html.sombre .viz {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
   gap: 0.45rem 1.5rem;
 }
 .viz-part__legende li {
   display: grid;
-  grid-template-columns: auto 1fr auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: baseline;
   gap: 0.5rem;
 }
@@ -4124,7 +4331,7 @@ html.contraste.sombre .viz {
   border-bottom: 1px solid var(--bordure);
 }
 .liste-etat__genre {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -4138,7 +4345,7 @@ html.contraste.sombre .viz {
   color: var(--couleur-muet);
   font-size: 0.9rem;
 }
-@media (min-width: 40rem) {
+@media (min-width: 40rem) and (max-width: 47.999rem), (min-width: 62rem) {
   .liste-etat__ligne {
     grid-template-columns: 7rem 1fr auto auto;
     align-items: baseline;
@@ -4156,7 +4363,7 @@ html.contraste.sombre .viz {
     font-size: clamp(1.6rem, 3.2vw, 2.2rem);
   }
   .espace-grille--avec-nav h2 {
-    font-size: clamp(1.15rem, 2vw, 1.4rem);
+    font-size: clamp(1.3rem, 2vw, 1.4rem); /* toujours au-dessus des h3 à 1,15 rem */
     margin-top: 2rem;
   }
 }

@@ -1213,3 +1213,79 @@ def test_le_script_de_confort_ne_reecrit_jamais_l_attribut_class():
     source = pathlib.Path("front/static/js/accessibilite.js").read_text(encoding="utf-8")
     assert 'setAttribute("class"' not in source
     assert "classList.toggle" in source
+
+
+# --- Téléphone et clavier : ce que les gabarits et la feuille doivent tenir ----
+
+
+def _gabarits():
+    from pathlib import Path
+
+    from django.conf import settings
+
+    racine = Path(settings.BASE_DIR) / "front" / "templates"
+    return [(str(f.relative_to(racine)), f.read_text()) for f in sorted(racine.rglob("*.html"))]
+
+
+def test_un_tableau_lu_en_fiches_nomme_chaque_valeur():
+    """À l'étroit, l'en-tête d'un `tableau--fiches` disparaît : sans
+    `data-label`, une cellule deviendrait un chiffre ou un mot sans légende."""
+    import re
+
+    vus, muettes = 0, []
+    for nom, html in _gabarits():
+        for tableau in re.findall(r'<table class="[^"]*tableau--fiches.*?</table>', html, re.S):
+            vus += 1
+            corps = re.search(r"<tbody.*?</tbody>", tableau, re.S).group()
+            for ligne in re.findall(r"<tr.*?</tr>", corps, re.S):
+                # La première cellule sert de titre à la fiche ; une branche
+                # `{% else %}` peut l'écrire deux fois.
+                cellules = [c for c in re.findall(r"<td[^>]*>", ligne) if "colspan" not in c]
+                sans = [c for c in cellules if "data-label" not in c]
+                attendu = 2 if nom.endswith("facturation.html") else 1
+                if len(sans) > attendu:
+                    muettes.append(f"{nom} → {sans}")
+    assert vus >= 15
+    assert not muettes, "\n".join(muettes)
+
+
+def test_un_tableau_sans_lien_ni_champ_se_fait_defiler_au_clavier():
+    """Une zone qui défile sans rien de focalisable dedans est hors d'atteinte
+    au clavier : le conteneur doit alors prendre le focus, et se nommer."""
+    import re
+
+    fautifs = []
+    for nom, html in _gabarits():
+        for ouverture, contenu in re.findall(
+            r'(<div class="tableau-wrap"[^>]*>)(.*?)</table>', html, re.S
+        ):
+            if re.search(r"<(a|button|input|select)\b|\{% include", contenu):
+                continue
+            if 'tabindex="0"' not in ouverture or "aria-label=" not in ouverture:
+                fautifs.append(nom)
+    assert not fautifs, fautifs
+
+
+def test_aucun_texte_de_la_feuille_ne_descend_sous_12_pixels():
+    import re
+    from pathlib import Path
+
+    from django.conf import settings
+
+    css = (Path(settings.BASE_DIR) / "front/static/css/site.css").read_text()
+    petits = [t for t in re.findall(r"font-size:\s*(0?\.\d+)rem", css) if float(t) < 0.75]
+    assert not petits, petits
+
+
+def test_les_ecrans_vouvoient():
+    import re
+
+    fautifs = []
+    for nom, html in _gabarits():
+        texte = re.sub(
+            r"\{% comment %\}.*?\{% endcomment %\}|\{#.*?#\}|<!--.*?-->", "", html, flags=re.S
+        )
+        fautifs += [
+            f"{nom} : {m}" for m in re.findall(r"(?<![\w-])(?:tu|ton|tes)(?![\w-])", texte, re.I)
+        ]
+    assert not fautifs, fautifs

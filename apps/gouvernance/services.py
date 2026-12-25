@@ -309,6 +309,15 @@ def calcul_quorum(reunion: Reunion) -> ResultatQuorum:
     return ResultatQuorum(True, atteint, presents_representes, electorat, seuil, sans_porteur)
 
 
+def voix_en_trop(resolution: Resolution) -> int:
+    """Voix comptées au-delà des votants présents ou représentés (0 si tout va bien).
+
+    Un signal, pas un refus : le bureau saisit parfois les votes avant d'avoir
+    fini de pointer les présences."""
+    exprimees = resolution.nombre_pour + resolution.nombre_contre + resolution.nombre_abstention
+    return max(0, exprimees - calcul_quorum(resolution.reunion).presents_representes)
+
+
 @dataclass(frozen=True)
 class ResultatResolution:
     adoptee: bool

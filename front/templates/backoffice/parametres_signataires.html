@@ -33,7 +33,7 @@
     <h2 id="titre-liste">Signataires enregistrés</h2>
     {% if signataires %}
       <div class="tableau-wrap">
-        <table class="tableau">
+        <table class="tableau tableau--fiches">
           <thead>
             <tr>
               <th scope="col">Nom</th>
@@ -52,8 +52,8 @@
                   {% if s == defaut %}<span class="badge">par défaut</span>{% endif %}
                   {% if s.mention_delegation %}<span class="ged-doc__desc">{{ s.mention_delegation }}</span>{% endif %}
                 </td>
-                <td>{{ s.qualite }}</td>
-                <td>
+                <td data-label="Qualité">{{ s.qualite }}</td>
+                <td data-label="Signature">
                   {% with img=s.image_base64 %}
                     {% if img %}
                       <img src="{{ img }}" alt="Signature de {{ s.nom }}" style="max-height: 2.5rem" />
@@ -62,15 +62,15 @@
                     {% endif %}
                   {% endwith %}
                 </td>
-                <td>{{ s.nb_pieces }}</td>
-                <td>
+                <td data-label="Documents">{{ s.nb_pieces }}</td>
+                <td data-label="État">
                   {% if s.actif %}
                     <span class="badge badge--publie">en service</span>
                   {% else %}
                     <span class="badge">retiré</span>
                   {% endif %}
                 </td>
-                <td>
+                <td data-label="Actions">
                   <div class="ged-doc__actions">
                     <a class="lien-bouton" href="{% url 'backoffice:editer_signataire' pk=s.pk %}">Modifier</a>
                     {% if not s.nb_pieces %}

@@ -1,0 +1,11 @@
+{% autoescape off %}Bonjour{% if prenom %} {{ prenom }}{% endif %},
+
+L'adresse e-mail de votre compte sur le site de L'Improliante vient d'être
+changée par le bureau. Les liens « mot de passe oublié » partiront désormais à la
+nouvelle adresse, et non plus à celle-ci. Votre identifiant de connexion ne
+change pas.
+
+Si vous n'avez pas demandé ce changement, prévenez le bureau{% if contact %} : {{ contact }}{% else %} de l'association{% endif %}.
+
+L'Improliante
+{% endautoescape %}

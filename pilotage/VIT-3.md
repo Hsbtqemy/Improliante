@@ -19,8 +19,8 @@ statut: interrompu
 ### Échelle des titres
 - [x] Le mois de l'agenda passait SOUS les titres d'événements qu'il groupe : remis à 1.4rem
 - [x] La mesure compare, sur les 67 pages rendues, chaque h3 au h2 qui ouvre sa section, et porte son témoin nommé
-- [ ] Sur les écrans à rail, `.espace-grille--avec-nav h2` est en `clamp(1.15rem, 2vw, 1.4rem)` : sous 920 px de large son plancher rejoint le `1.15rem` des `h3`. Une hiérarchie plate, qui se tranche à l'écran
-- [ ] Les étiquettes de groupe du rail sont à `0.68rem`, soit 10,88 px : décider si elles passent à `0.7rem` (11,2 px)
+- [x] Sur les écrans à rail, le plancher des `h2` passe de 1.15rem à 1.3rem : il ne rejoint plus celui des `h3`
+- [x] Plus aucun texte sous 0.75rem (12 px), étiquettes du rail comprises : un test lit la feuille
 
 ### Retrait du panneau DEV
 - [x] Le sélecteur de palette reste, les deux autres partent : `.theme-switch` se réduit aux couleurs, replié sous « Couleurs du site »
@@ -38,13 +38,15 @@ statut: interrompu
 - [x] Textes d'accent illisibles en mode sombre sur 58 pages : 0 écart AA remesuré sur les 81 pages, et sur huit pages avec les dix-huit palettes, en clair et en sombre
 - [x] « Finaliser la facture » : le total tient à l'écran à 390 px
 - [x] « Couleurs du site » ne recouvre plus la case de consentement de la page Contact à l'ouverture
-- [ ] Le voile des portraits « À la une » couvre toute la largeur du panneau, les noms alignés en bas
-- [ ] Les tableaux qui défilent (bilan, facture) s'atteignent au clavier
-- [ ] Sur 390 px, les actions des tableaux de gestion sont visibles sans défilement latéral
-- [ ] À 320 px avec texte maximal et espacement, agenda, accueil membre et Documents ne débordent pas
-- [ ] Le bureau emploie les mots des menus : spectacle, date, cotisation
+- [x] Le voile des portraits « À la une » couvre toute la largeur du panneau, les noms alignés en bas
+- [x] Les tableaux qui défilent (bilan, facture) s'atteignent au clavier
+- [x] Sur 390 px, les tableaux de gestion se lisent en fiches : actions visibles sans défilement latéral, cibles d'au moins 44 px
+- [x] À 320 px avec texte maximal et espacement, aucune des 49 adresses mesurées ne déborde ; seul le tableau du bilan défile, dans son cadre
+- [x] Le bureau emploie les mots des menus : spectacle, date, cotisation
 
 ### Vérifications
+- [x] De 480 à 1440 px, douze largeurs, aucune page mesurée ne déborde et seul le bilan défile ; sur tablette le menu public se replie et les fiches passent sur une colonne
+- [ ] Passe `qa/audits-de-decembre.md` jouée sur un vrai téléphone
 - [ ] Contrôler le rendu des titres longs sur 375 px (« Politique de confidentialité », titres de spectacles)
 - [ ] Regarder à l'écran les dix-huit palettes en mode sombre : le test mesure la couleur, pas la lisibilité d'ensemble
 

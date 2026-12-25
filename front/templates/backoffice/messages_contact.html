@@ -54,7 +54,7 @@
     </ul>
   {% else %}
     <div class="etat-vide">
-      <p class="etat-vide__ico" aria-hidden="true">✉️</p>
+      <div class="etat-vide__ico" aria-hidden="true"><svg class="ico" style="width: 2rem; height: 2rem"><use href="#ico-enveloppe"></use></svg></div>
       <p class="etat-vide__titre">
         {% if etat == 'tous' %}Aucun message reçu{% else %}Aucun message à traiter{% endif %}
       </p>

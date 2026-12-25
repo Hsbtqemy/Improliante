@@ -19,6 +19,7 @@ from apps.documents.services import (
     creer_dossier_membre,
     deplacer_dossier,
     remplacer_document,
+    supprimer_document,
 )
 
 
@@ -188,3 +189,25 @@ def test_le_deplacement_emmene_les_documents_du_sous_arbre(db):
     doc.refresh_from_db()
     assert doc.dossier.pk == source.pk
     assert doc.dossier.get_parent().pk == cible.pk
+
+
+def test_supprimer_un_document_emporte_ses_anciennes_versions(db):
+    """L'ancienne version restait en base, sans écran pour la voir : le dossier
+    paraissait vide et refusait de s'effacer."""
+    dossier = creer_dossier_association(nom="Statuts")
+    v1 = _document(dossier=dossier)
+    v2 = remplacer_document(v1, fichier=SimpleUploadedFile("v2.pdf", b"v2"))
+    v3 = remplacer_document(v2, fichier=SimpleUploadedFile("v3.pdf", b"v3"))
+    fichiers = [(v.fichier.storage, v.fichier.name) for v in (v1, v2, v3)]
+
+    assert supprimer_document(v3) == 3
+
+    assert not dossier.documents.exists()
+    assert not any(stockage.exists(nom) for stockage, nom in fichiers)
+
+
+def test_supprimer_une_ancienne_version_ne_touche_pas_la_suivante(db):
+    v1 = _document()
+    v2 = remplacer_document(v1, fichier=SimpleUploadedFile("v2.pdf", b"v2"))
+    assert supprimer_document(Document.objects.get(pk=v1.pk)) == 1
+    assert Document.objects.filter(pk=v2.pk, courant=True).exists()

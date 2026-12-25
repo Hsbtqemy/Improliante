@@ -72,6 +72,11 @@ constats sur trente sont clos.
 - [ ] L'association et son comptable valident la forme de l'annulation d'un reçu : numéro conservé, PDF d'origine archivé sans filigrane, aucune mention « annule et remplace » sur le remplaçant
 - [x] Un membre représenté ne compte au quorum que si le porteur de son pouvoir est présent, sauf réglage contraire dans les paramètres de gouvernance
 - [ ] L'association confronte cette règle de quorum à ses statuts
+- [x] Une image téléversée perd ses métadonnées, position GPS comprise, quelle que soit sa taille ; les formats hors JPEG, PNG, WebP, AVIF et GIF sont refusés
+- [x] L'ancienne version d'un document suit les droits de la version courante, et supprimer un document supprime ses versions précédentes
+- [x] Seul un superutilisateur change l'e-mail d'un superutilisateur ; tout changement d'e-mail prévient l'ancienne adresse
+- [x] Une date commencée n'accepte plus de réservation, le français ne dépend plus du navigateur, la trésorerie prévisionnelle se calcule par catégorie, un identifiant forgé ne donne plus d'erreur 500
+- [ ] Le courriel envoyé à l'ancienne adresse arrive vraiment (demande un serveur d'envoi, donc DEP-1)
 
 ## Contexte
 

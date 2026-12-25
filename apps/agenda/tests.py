@@ -14,11 +14,10 @@ publique. Ces tests-là décrivent surtout des absences.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import pytest
 from django.utils import timezone
-from django.utils.timezone import make_aware
 
 from apps.agenda.models import Evenement, Inscription, Intervention
 from apps.agenda.services import (
@@ -37,7 +36,7 @@ from apps.spectacles.models import LigneDistribution, Spectacle
 def _evenement(places_max=None, titre="Représentation"):
     return Evenement.objects.create(
         titre=titre,
-        date_debut=make_aware(datetime(2026, 11, 1, 20, 0)),
+        date_debut=timezone.now() + timezone.timedelta(days=30),
         places_max=places_max,
         statut_moderation=Evenement.StatutModeration.PUBLIE,
     )
@@ -48,6 +47,16 @@ def test_sans_jauge_l_evenement_n_accueille_pas_d_inscription(db):
     with pytest.raises(InscriptionFermee):
         inscrire(evenement, nom="Camille", email="c@example.org")
     assert places_restantes(evenement) is None
+
+
+def test_une_date_commencee_n_accueille_plus_d_inscription(db):
+    """Une réservation pour un spectacle passé depuis un mois était acceptée."""
+    evenement = _evenement(places_max=10)
+    evenement.date_debut = timezone.now() - timezone.timedelta(minutes=1)
+    evenement.save()
+    with pytest.raises(InscriptionFermee):
+        inscrire(evenement, nom="Camille", email="c@example.org")
+    assert not Inscription.objects.exists()
 
 
 def test_inscription_decompte_les_places(db):
@@ -164,7 +173,7 @@ def test_la_purge_ne_supprime_rien_sans_le_drapeau(db):
     from django.core.management import call_command
 
     evenement = Evenement.objects.create(titre="Vieille", date_debut=_passe(200), places_max=10)
-    inscrire(evenement, nom="Camille", email="c@example.org")
+    Inscription.objects.create(evenement=evenement, nom="Camille", email="c@example.org")
 
     call_command("purger_inscriptions", "--jours", "90")
 
@@ -176,8 +185,8 @@ def test_la_purge_efface_les_inscriptions_des_evenements_passes(db):
 
     vieux = Evenement.objects.create(titre="Vieille", date_debut=_passe(200), places_max=10)
     recent = Evenement.objects.create(titre="Récente", date_debut=_passe(10), places_max=10)
-    inscrire(vieux, nom="Camille", email="c@example.org")
-    gardee = inscrire(recent, nom="Dominique", email="d@example.org")
+    Inscription.objects.create(evenement=vieux, nom="Camille", email="c@example.org")
+    gardee = Inscription.objects.create(evenement=recent, nom="Dominique", email="d@example.org")
 
     call_command("purger_inscriptions", "--jours", "90", "--pour-de-vrai")
 

@@ -570,6 +570,19 @@ def test_tresorerie_reste_a_realiser_jamais_negatif(db):
     assert t["previsionnelle"] == Decimal("2000.00")  # rien à réaliser → = solde pointé
 
 
+def test_tresorerie_un_depassement_ne_masque_pas_les_depenses_a_venir(db):
+    """Salle dépassée de 500 €, son prévu à 500 € et pas encore payé : calculé sur
+    les totaux, le reste à décaisser tombait à zéro."""
+    saison = Saison.objects.create(nom="2026-2027")
+    salle = Categorie.objects.create(nom="Salle")
+    son = Categorie.objects.create(nom="Son")
+    _transaction(saison, salle, Transaction.TypeFlux.DEPENSE, Transaction.Statut.PREVU, "1000")
+    _transaction(saison, salle, Transaction.TypeFlux.DEPENSE, Transaction.Statut.REALISE, "1500")
+    _transaction(saison, son, Transaction.TypeFlux.DEPENSE, Transaction.Statut.PREVU, "500")
+
+    assert tresorerie(saison)["reste_a_decaisser"] == Decimal("500.00")
+
+
 def test_tresorerie_sans_saison_ne_projette_pas(db):
     solde = SoldeTresorerie.charger()
     solde.montant = Decimal("500.00")

@@ -33,7 +33,7 @@
 
   {% if evenements %}
     <div class="tableau-wrap">
-      <table class="tableau">
+      <table class="tableau tableau--fiches">
         <thead>
           <tr>
             {% include "backoffice/_th_tri.html" with cle="titre" libelle="Titre" %}
@@ -47,12 +47,12 @@
           {% for e in evenements %}
             <tr>
               <td><a href="{% url 'backoffice:editer_evenement' e.pk %}">{{ e.titre }}</a></td>
-              <td>{{ e.date_debut|date:"j M Y, H:i" }}</td>
-              <td>{{ e.get_visibilite_display }}</td>
-              <td><span class="badge badge--{{ e.statut_moderation }}">{{ e.get_statut_moderation_display }}</span></td>
-              <td>
+              <td data-label="Date">{{ e.date_debut|date:"j M Y, H:i" }}</td>
+              <td data-label="Visibilité">{{ e.get_visibilite_display }}</td>
+              <td data-label="Statut"><span class="badge badge--{{ e.statut_moderation }}">{{ e.get_statut_moderation_display }}</span></td>
+              <td data-label="Actions">
                 <a href="{% url 'backoffice:editer_evenement' e.pk %}">Modifier</a>
-                <form method="post" action="{% url 'backoffice:supprimer_evenement' e.pk %}" style="display: inline" onsubmit="return confirm('Supprimer cet événement ?');">
+                <form method="post" action="{% url 'backoffice:supprimer_evenement' e.pk %}" style="display: inline" onsubmit="return confirm('Supprimer cette date ?');">
                   {% csrf_token %}
                   <button type="submit" class="bouton-texte">Supprimer</button>
                 </form>
@@ -66,9 +66,9 @@
   {% else %}
     <div class="etat-vide">
       <div class="etat-vide__ico" aria-hidden="true"><svg class="ico" style="width: 2rem; height: 2rem"><use href="#ico-calendrier"></use></svg></div>
-      <p class="etat-vide__titre">Aucun événement</p>
-      <p>Créez un premier événement pour l'agenda.</p>
-      <p class="etat-vide__actions"><a class="lien-bouton lien-bouton--primaire" href="{% url 'backoffice:creer_evenement' %}">Nouvel événement</a></p>
+      <p class="etat-vide__titre">Aucune date</p>
+      <p>Créez une première date pour l'agenda.</p>
+      <p class="etat-vide__actions"><a class="lien-bouton lien-bouton--primaire" href="{% url 'backoffice:creer_evenement' %}">Nouvelle date</a></p>
     </div>
   {% endif %}
 {% endblock %}

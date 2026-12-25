@@ -123,7 +123,7 @@
         <h2 id="t-recus" class="ged-section-titre">Reçus fiscaux <span class="ged-section-note">— émis à votre nom</span></h2>
         {% if recus %}
           <div class="tableau-wrap">
-            <table class="tableau">
+            <table class="tableau tableau--fiches">
               <thead>
                 <tr>
                   <th scope="col">Reçu</th>
@@ -143,10 +143,10 @@
                       </span>
                       {% if recu.est_annule %}<span class="badge badge--annulee">Annulé</span>{% endif %}
                     </td>
-                    <td>{{ recu.get_type_versement_display }}</td>
-                    <td>{{ recu.montant|floatformat:2 }} €</td>
-                    <td class="ged-doc__modif">{{ recu.date_versement|date:"d/m/Y" }}</td>
-                    <td>
+                    <td data-label="Versement">{{ recu.get_type_versement_display }}</td>
+                    <td data-label="Montant">{{ recu.montant|floatformat:2 }} €</td>
+                    <td data-label="Versé le" class="ged-doc__modif">{{ recu.date_versement|date:"d/m/Y" }}</td>
+                    <td data-label="Actions">
                       <div class="ged-doc__actions">
                         {% if recu.est_annule %}
                           Ne plus utiliser ce reçu

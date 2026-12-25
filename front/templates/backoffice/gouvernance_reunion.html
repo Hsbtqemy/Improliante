@@ -66,7 +66,7 @@
     <h2 id="t-participants">Participants</h2>
 
     {% if presences %}
-      <div class="tableau-wrap">
+      <div class="tableau-wrap" tabindex="0" role="region" aria-label="Présences">
         <table class="tableau">
           <thead><tr><th scope="col">Membre</th><th scope="col">Statut</th><th scope="col">Droit de vote</th></tr></thead>
           <tbody>
@@ -208,7 +208,7 @@
   <section aria-labelledby="t-resolutions">
     <h2 id="t-resolutions">Résolutions</h2>
     {% if resolutions %}
-      <div class="tableau-wrap">
+      <div class="tableau-wrap" tabindex="0" role="region" aria-label="Résolutions">
         <table class="tableau">
           <thead>
             <tr>

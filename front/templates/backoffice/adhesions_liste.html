@@ -7,8 +7,8 @@
     <span class="page-tete__eyebrow">Gestion</span>
     <h1>Membres et cotisations</h1>
     <p class="page-tete__sous">
-      Adhésions par saison. Une personne peut adhérer sans avoir de compte de
-      connexion — créez-la à la volée au moment de saisir l'adhésion.
+      Les cotisations, saison par saison. Une personne peut cotiser sans avoir de
+      compte de connexion : créez-la au moment de saisir sa cotisation.
     </p>
   </header>
 
@@ -16,7 +16,7 @@
 
   <p>
     <a class="lien-bouton lien-bouton--primaire" href="{% url 'backoffice:creer_adhesion' %}">
-      + Nouvelle adhésion
+      + Nouvelle cotisation
     </a>
   </p>
 
@@ -44,7 +44,7 @@
 
   {% if adhesions %}
     <div class="tableau-wrap">
-      <table class="tableau">
+      <table class="tableau tableau--fiches">
         <thead>
           <tr>
             {% include "backoffice/_th_tri.html" with cle="personne" libelle="Personne" %}
@@ -60,13 +60,13 @@
           {% for adhesion in adhesions %}
             <tr>
               <td><a href="{% url 'backoffice:editer_adhesion' adhesion.pk %}">{{ adhesion.membre.nom_liste }}</a></td>
-              <td>{{ adhesion.saison }}</td>
-              <td><span class="badge badge--{{ adhesion.statut }}">{{ adhesion.get_statut_display }}</span></td>
-              <td class="montant">{{ adhesion.montant_attendu|floatformat:2 }} €</td>
-              <td class="montant">{{ adhesion.montant_verse|floatformat:2 }} €</td>
+              <td data-label="Saison">{{ adhesion.saison }}</td>
+              <td data-label="Statut"><span class="badge badge--{{ adhesion.statut }}">{{ adhesion.get_statut_display }}</span></td>
+              <td data-label="Attendu" class="montant">{{ adhesion.montant_attendu|floatformat:2 }} €</td>
+              <td data-label="Versé" class="montant">{{ adhesion.montant_verse|floatformat:2 }} €</td>
               {% with recus=adhesion.recus_fiscaux.all %}
                 {% if fonctions.module_recus %}
-                <td>
+                <td data-label="Reçu fiscal">
                   {% for recu in recus %}
                     <a href="{% url 'backoffice:telecharger_recu' recu.pk %}">Reçu {% if recu.est_annule %}annulé{% else %}émis{% endif %} ({{ recu.numero }})</a>
                   {% endfor %}
@@ -79,7 +79,7 @@
                   {% endif %}
                 </td>
                 {% endif %}
-                <td>
+                <td data-label="Actions">
                   <a href="{% url 'backoffice:editer_adhesion' adhesion.pk %}">Modifier</a>
                   {% comment %}
                     Pas de suppression quand un reçu a été émis : la pièce
@@ -87,7 +87,7 @@
                     colonne d'à côté en donne la raison, avec son numéro.
                   {% endcomment %}
                   {% if not recus %}
-                    <form method="post" action="{% url 'backoffice:supprimer_adhesion' adhesion.pk %}" style="display: inline" onsubmit="return confirm('Supprimer cette adhésion ?');">
+                    <form method="post" action="{% url 'backoffice:supprimer_adhesion' adhesion.pk %}" style="display: inline" onsubmit="return confirm('Supprimer cette cotisation ?');">
                       {% csrf_token %}
                       <button type="submit" class="bouton-texte">Supprimer</button>
                     </form>
@@ -105,9 +105,9 @@
   {% else %}
     <div class="etat-vide">
       <div class="etat-vide__ico" aria-hidden="true"><svg class="ico" style="width: 2rem; height: 2rem"><use href="#ico-membres"></use></svg></div>
-      <p class="etat-vide__titre">Aucune adhésion</p>
-      <p>Enregistrez une première adhésion pour la saison en cours.</p>
-      <p class="etat-vide__actions"><a class="lien-bouton lien-bouton--primaire" href="{% url 'backoffice:creer_adhesion' %}">Nouvelle adhésion</a></p>
+      <p class="etat-vide__titre">Aucune cotisation</p>
+      <p>Enregistrez une première cotisation pour la saison en cours.</p>
+      <p class="etat-vide__actions"><a class="lien-bouton lien-bouton--primaire" href="{% url 'backoffice:creer_adhesion' %}">Nouvelle cotisation</a></p>
     </div>
   {% endif %}
 {% endblock %}

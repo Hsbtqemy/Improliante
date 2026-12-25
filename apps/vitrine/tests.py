@@ -190,7 +190,7 @@ def test_association_montre_les_projets_en_cours_des_membres(client, db):
 
     corps = client.get("/association/").content.decode()
     assert "MonProjetPerso" in corps
-    assert "carte-membre__tag--personnel" in corps  # étiquette « Projet perso »
+    assert "carte-membre__tag--personnel" in corps  # étiquette « Spectacle perso »
     assert "ProjetArchive" not in corps
     assert "ProjetBrouillon" not in corps
 
@@ -922,7 +922,7 @@ def test_page_404_personnalisee(client, db):
 def _evenement_avec_jauge(places_max=10, **extra):
     donnees = {
         "titre": "Représentation",
-        "date_debut": make_aware(datetime(2026, 11, 1, 20, 0)),
+        "date_debut": timezone.now() + timedelta(days=30),
         "places_max": places_max,
         "statut_moderation": Evenement.StatutModeration.PUBLIE,
         "visibilite": Evenement.Visibilite.PUBLIC,
@@ -1749,3 +1749,30 @@ def test_la_fiche_d_un_spectacle_n_annonce_pas_une_date_passee(client, db):
 
     assert "DateAVenir" in corps
     assert "DateDeLaSaisonDerniere" not in corps
+
+
+# --- Audit de décembre 2026 --------------------------------------------------
+
+
+def test_une_date_passee_ne_propose_plus_de_reserver(client, db):
+    evenement = _evenement_avec_jauge(date_debut=timezone.now() - timedelta(days=30))
+    fiche = client.get(f"/agenda/{evenement.pk}/").content.decode()
+    assert "réservations sont closes" in fiche
+    assert "Réserver ma place" not in fiche
+
+    adresse = f"/agenda/{evenement.pk}/inscription/"
+    for reponse in (client.get(adresse), client.post(adresse, _reservation_valide())):
+        assert reponse.status_code == 302
+        assert reponse.url == f"/agenda/{evenement.pk}/"
+    assert not Inscription.objects.exists()
+
+
+def test_le_site_reste_en_francais_avec_un_navigateur_anglais(client, db):
+    """`LocaleMiddleware` passait dates et erreurs en anglais dans une page
+    déclarée française, et les montants des factures avec."""
+    evenement = _evenement_avec_jauge(date_debut=make_aware(datetime(2099, 1, 15, 20, 0)))
+    anglais = {"HTTP_ACCEPT_LANGUAGE": "en-US,en;q=0.9"}
+    fiche = client.get(f"/agenda/{evenement.pk}/", **anglais).content.decode()
+    assert "janvier 2099" in fiche
+    erreurs = client.post("/contact/", {}, **anglais).content.decode()
+    assert "Ce champ est obligatoire" in erreurs

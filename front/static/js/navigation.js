@@ -10,13 +10,16 @@
 (function () {
   "use strict";
 
-  var petitEcran = window.matchMedia("(max-width: 47.999rem)");
+  // Le rail tient à partir de 48rem ; les huit liens publics, sur une rangée, à
+  // partir de 64rem seulement (mêmes seuils que site.css).
+  var SEUILS = { "nav-espace": "47.999rem", "site-nav": "63.999rem" };
 
   function activer(bouton) {
     var cible = document.getElementById(bouton.getAttribute("aria-controls"));
     if (!cible) {
       return;
     }
+    var petitEcran = window.matchMedia("(max-width: " + SEUILS[cible.id] + ")");
 
     function synchroniser() {
       if (petitEcran.matches) {

@@ -45,7 +45,7 @@
           {% if adhesion_en_attente %}
             <li class="rappel">
               <span class="rappel__ico" aria-hidden="true"><svg class="ico"><use href="#ico-recu"></use></svg></span>
-              Adhésion {{ adhesion.saison }} <span class="rappel__meta">en attente de règlement</span>
+              Cotisation {{ adhesion.saison }} <span class="rappel__meta">en attente de règlement</span>
             </li>
           {% endif %}
         </ul>
@@ -71,21 +71,21 @@
                 <p class="date-carte__meta">
                   {{ ev.date_debut|date:"l G\hi" }}{% firstof ev.lieu ev.lieu_texte as lieu %}{% if lieu %} · {{ lieu }}{% endif %}
                 </p>
-                {% if ev.je_participe %}<span class="badge badge--publie">Tu y participes</span>{% endif %}
+                {% if ev.je_participe %}<span class="badge badge--publie">Vous y participez</span>{% endif %}
               </div>
             </li>
           {% endfor %}
         </ul>
       {% else %}
         <p class="accueil-vide">Aucune date à venir pour l'instant{% if peut_ecrire_espace %} —
-          <a href="{% url 'espace_membre:creer_evenement' %}">ajoutes-en une</a>{% endif %}.</p>
+          <a href="{% url 'espace_membre:creer_evenement' %}">ajoutez-en une</a>{% endif %}.</p>
       {% endif %}
     </section>
 
-    {# --- Tes projets ---------------------------------------------------- #}
+    {# --- Mes spectacles --------------------------------------------------- #}
     <section class="accueil-bloc" aria-labelledby="titre-projets">
       <div class="accueil-bloc__tete">
-        <h2 id="titre-projets">Tes spectacles</h2>
+        <h2 id="titre-projets">Mes spectacles</h2>
         {% if peut_ecrire_espace %}<a class="lien-bouton" href="{% url 'espace_membre:creer_projet' %}">+ Nouveau spectacle</a>{% endif %}
       </div>
       {% if projets %}
@@ -106,8 +106,8 @@
           <p><a href="{% url 'espace_membre:mes_projets' %}">Voir tous mes spectacles →</a></p>
         {% endif %}
       {% else %}
-        <p class="accueil-vide">Tu ne portes pas encore de spectacle{% if peut_ecrire_espace %} —
-          <a href="{% url 'espace_membre:creer_projet' %}">crées-en un</a>{% endif %}.</p>
+        <p class="accueil-vide">Vous ne portez pas encore de spectacle{% if peut_ecrire_espace %} —
+          <a href="{% url 'espace_membre:creer_projet' %}">créez-en un</a>{% endif %}.</p>
       {% endif %}
     </section>
 
@@ -121,18 +121,18 @@
       Le lien vers le reçu s'y rattache, là où il veut dire quelque chose.
     {% endcomment %}
     <section class="accueil-bloc" aria-labelledby="titre-adhesion">
-      <h2 id="titre-adhesion">Mon adhésion</h2>
+      <h2 id="titre-adhesion">Ma cotisation</h2>
       {% if adhesion %}
         <p class="adhesion-ligne">
-          Adhésion {{ adhesion.saison }} ·
+          Cotisation {{ adhesion.saison }} ·
           <span class="badge badge--{{ adhesion.statut }}">{{ adhesion.get_statut_display }}</span>
           · {{ adhesion.montant_verse|floatformat:0 }} € versés{% if fonctions.module_recus %} ·
           <a href="{% url 'espace_membre:mes_fichiers' %}#t-recus">mes reçus fiscaux</a>{% endif %}
         </p>
       {% else %}
         <p class="adhesion-ligne">
-          Aucune adhésion enregistrée pour l'instant. Le bureau la saisit une
-          fois la cotisation reçue.
+          Aucune cotisation enregistrée pour l'instant. Le bureau la saisit une
+          fois le règlement reçu.
         </p>
       {% endif %}
     </section>

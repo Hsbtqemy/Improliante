@@ -3,7 +3,7 @@
 {% block title %}Inscrits — {{ evenement.titre }}{% endblock %}
 
 {% block contenu %}
-  <p><a href="{% url 'backoffice:editer_evenement' evenement.pk %}">← Retour à l'événement</a></p>
+  <p><a href="{% url 'backoffice:editer_evenement' evenement.pk %}">← Retour à la date</a></p>
 
   <header class="page-tete">
     <span class="page-tete__eyebrow">Gestion</span>
@@ -26,11 +26,11 @@
       </div>
     </div>
   {% else %}
-    <p>Cet événement n'ouvre pas d'inscription : sa jauge n'est pas renseignée.</p>
+    <p>Cette date n'ouvre pas d'inscription : sa jauge n'est pas renseignée.</p>
   {% endif %}
 
   <div class="tableau-wrap">
-    <table class="tableau">
+    <table class="tableau tableau--fiches">
       <caption class="sr-only">Personnes inscrites à {{ evenement.titre }}</caption>
       <thead>
         <tr>
@@ -45,10 +45,10 @@
         {% for inscription in inscriptions %}
           <tr>
             <td>{{ inscription.nom }}</td>
-            <td><a href="mailto:{{ inscription.email }}">{{ inscription.email }}</a></td>
-            <td class="montant">{{ inscription.places }}</td>
-            <td>{{ inscription.date_creation|date:"d/m/Y à G\hi" }}</td>
-            <td>{% if inscription.annulee %}Annulée{% else %}Confirmée{% endif %}</td>
+            <td data-label="E-mail"><a href="mailto:{{ inscription.email }}">{{ inscription.email }}</a></td>
+            <td data-label="Places" class="montant">{{ inscription.places }}</td>
+            <td data-label="Réservé le">{{ inscription.date_creation|date:"d/m/Y à G\hi" }}</td>
+            <td data-label="État">{% if inscription.annulee %}Annulée{% else %}Confirmée{% endif %}</td>
           </tr>
         {% empty %}
           <tr><td colspan="5">Personne ne s'est encore inscrit.</td></tr>

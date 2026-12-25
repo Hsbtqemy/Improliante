@@ -13,8 +13,8 @@
   </header>
   <p class="carte-projet__meta">Ce devis a été transformé en facture : il n'est plus modifiable.</p>
 
-  <div class="tableau-wrap">
-    <table class="tableau">
+  <div class="tableau-wrap" tabindex="0" role="region" aria-label="Lignes du devis">
+    <table class="tableau tableau--fiches">
       <thead>
         <tr>
           <th scope="col">Désignation</th>
@@ -28,10 +28,10 @@
         {% for ligne in devis.lignes.all %}
           <tr>
             <td>{{ ligne.designation }}</td>
-            <td class="montant">{{ ligne.quantite|floatformat:2 }}</td>
-            <td class="montant">{{ ligne.prix_unitaire_ht|floatformat:2 }} €</td>
-            <td class="montant">{{ ligne.taux_tva|floatformat:2 }} %</td>
-            <td class="montant">{{ ligne.total_ht|floatformat:2 }} €</td>
+            <td data-label="Qté" class="montant">{{ ligne.quantite|floatformat:2 }}</td>
+            <td data-label="PU HT" class="montant">{{ ligne.prix_unitaire_ht|floatformat:2 }} €</td>
+            <td data-label="TVA %" class="montant">{{ ligne.taux_tva|floatformat:2 }} %</td>
+            <td data-label="Total HT" class="montant">{{ ligne.total_ht|floatformat:2 }} €</td>
           </tr>
         {% endfor %}
       </tbody>
