@@ -4,59 +4,65 @@
 
 {% block contenu %}
   <section class="hero">
-    <h1 class="hero__titre">
-      {% if association.nom %}{{ association.nom }}<br />{% endif %}
-      <span class="accent">{{ association.accroche }}</span>
-    </h1>
-    {% if association.presentation %}
-      <p class="hero__intro">{{ association.presentation }}</p>
-    {% endif %}
-    <div class="hero__actions">
-      <a class="lien-bouton lien-bouton--accent" href="{% url 'vitrine:association' %}">
-        L'association
-      </a>
-      <a class="lien-bouton lien-bouton--ghost" href="{% url 'vitrine:spectacles' %}">
-        Les spectacles
-      </a>
-      <a class="lien-bouton lien-bouton--ghost" href="{% url 'vitrine:agenda' %}">
-        L'agenda
-      </a>
+    <div class="hero__texte">
+      <h1 class="hero__titre">
+        {% if association.accroche %}
+          {% if association.nom %}<span class="sr-only">{{ association.nom }} : </span>{% endif %}<span class="hero__accroche">{{ association.accroche }}</span>
+        {% else %}
+          {{ association.nom|default:"L'Improliante" }}
+        {% endif %}
+      </h1>
+      {% if prochaine %}
+        <p class="hero__annonce">Prochaine date</p>
+        {% include "vitrine/_ticket.html" with e=prochaine avec_titre=1 %}
+      {% else %}
+        <p class="hero__annonce">Les prochaines dates seront bientôt annoncées.</p>
+      {% endif %}
     </div>
+    {% if affiche %}
+      <div class="hero__image">
+        {% include "_image.html" with media=affiche classe="hero__affiche" tailles="(min-width: 48rem) 28rem, 90vw" prioritaire=1 %}
+      </div>
+    {% endif %}
   </section>
 
-  <section aria-labelledby="titre-affiche">
-    <p class="eyebrow">Spectacles</p>
-    <h2 id="titre-affiche">À l'affiche</h2>
-    {% if a_l_affiche %}
-      <ul class="cartes">
+  {% if a_l_affiche %}
+    <section aria-labelledby="titre-affiche">
+      <h2 id="titre-affiche">{% if spectacle_en_tete %}Aussi à l'affiche{% else %}À l'affiche{% endif %}</h2>
+      <ul class="affiches">
         {% for spectacle in a_l_affiche %}
           {% include "vitrine/_carte_spectacle.html" %}
         {% endfor %}
       </ul>
-    {% else %}
-      <p>Aucun spectacle à l'affiche pour le moment.</p>
-    {% endif %}
-  </section>
+    </section>
+  {% endif %}
 
-  <section aria-labelledby="titre-creation">
-    <p class="eyebrow">Créations</p>
-    <h2 id="titre-creation">Nos créations en cours</h2>
-    {% if en_creation %}
-      <ul class="cartes">
+  {% if en_creation %}
+    <section aria-labelledby="titre-creation">
+      <h2 id="titre-creation">Nos créations en cours</h2>
+      <ul class="affiches">
         {% for spectacle in en_creation %}
           {% include "vitrine/_carte_spectacle.html" %}
         {% endfor %}
       </ul>
-    {% else %}
-      <p>Aucune création en cours pour le moment.</p>
-    {% endif %}
-  </section>
+    </section>
+  {% endif %}
 
-  <p>
-    <a class="lien-bouton" href="{% url 'vitrine:spectacles' %}">
-      Voir tous les spectacles
-    </a>
-  </p>
+  {% if a_l_affiche or en_creation %}
+    <p><a class="lien-bouton" href="{% url 'vitrine:spectacles' %}">Tous les spectacles</a></p>
+  {% endif %}
+
+  {% if dates_suivantes %}
+    <section aria-labelledby="titre-dates">
+      <h2 id="titre-dates">Et ensuite</h2>
+      <ul class="agenda-cartes">
+        {% for e in dates_suivantes %}
+          {% include "vitrine/_carte_agenda.html" with sans_affiche=1 %}
+        {% endfor %}
+      </ul>
+      <p class="agenda-suite"><a class="lien-bouton" href="{% url 'vitrine:agenda' %}">Tout l'agenda</a></p>
+    </section>
+  {% endif %}
 
   {% if instagram %}
     {% comment %}
@@ -84,6 +90,16 @@
           </li>
         {% endfor %}
       </ul>
+    </section>
+  {% endif %}
+
+  {% if association.presentation %}
+    <section class="hero hero--encre hero--fin" aria-labelledby="titre-presentation">
+      <div class="hero__texte">
+        <h2 id="titre-presentation" class="sr-only">L'association</h2>
+        <p class="hero__intro">{{ association.presentation }}</p>
+        <p><a class="lien-bouton lien-bouton--accent" href="{% url 'vitrine:association' %}">Rencontrer la troupe</a></p>
+      </div>
     </section>
   {% endif %}
 {% endblock %}

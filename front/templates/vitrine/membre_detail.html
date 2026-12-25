@@ -7,6 +7,8 @@
 {% block og_title %}{{ membre }}{% endblock %}
 {% block og_description %}{{ membre.role_public|default:membre.bio|truncatewords:25 }}{% endblock %}
 
+{% block classe_page %} page-encre{% endblock %}
+
 {% block contenu %}
   {% comment %}
     `apercu` n'est posé QUE par un écran connecté : la page publique ne le
@@ -35,155 +37,149 @@
         <a href="{{ apercu_retour }}">Retour à l'édition</a>
       {% endif %}
     </p>
-  {% else %}
-    <p><a href="{% url 'vitrine:association' %}">← Retour aux membres</a></p>
   {% endif %}
 
-  <header class="page-tete">
-    <span class="page-tete__eyebrow">L'association</span>
-    <h1>{{ membre }}</h1>
-    {% if membre.role_public %}
-      <p class="page-tete__sous">{{ membre.role_public }}</p>
+  <header class="hero hero--encre">
+    <div class="hero__texte">
+      {% if not apercu %}
+        <p class="hero__retour"><a href="{% url 'vitrine:association' %}">← Retour aux membres</a></p>
+      {% endif %}
+      <h1 class="hero__titre">{{ membre }}</h1>
+      {% if membre.role_public %}<p class="hero__sous">{{ membre.role_public }}</p>{% endif %}
+      {% if membre.site_web or membre.liens_reseaux.all %}
+        <nav class="linktree" aria-label="Liens de {{ membre }}">
+          {% if membre.site_web %}
+            <a class="linktree__lien" href="{{ membre.site_web }}" rel="noopener nofollow" target="_blank">
+              <svg class="ico" aria-hidden="true"><use href="#ico-globe"></use></svg>
+              <span>Site web</span>
+            </a>
+          {% endif %}
+          {% for lien in membre.liens_reseaux.all %}
+            <a class="linktree__lien" href="{{ lien.url }}" rel="noopener nofollow" target="_blank">
+              <svg class="ico" aria-hidden="true"><use href="#ico-{{ lien.reseau }}"></use></svg>
+              <span>{{ lien.nom_affiche }}</span>
+            </a>
+          {% endfor %}
+        </nav>
+      {% endif %}
+    </div>
+    {% comment %}
+      `a_une_image` et non `fichier` : dans l'aperçu, la photo du brouillon
+      n'est pas encore publiée. Les autres gabarits publics gardent
+      `fichier`, qui écarte sans rien afficher — c'est le bon défaut là où
+      une image non publiée n'a rien à faire.
+    {% endcomment %}
+    {% if membre.photo and membre.photo.a_une_image %}
+      <div class="hero__image">
+        {% include "_image.html" with media=membre.photo classe="hero__affiche" tailles="(min-width: 48rem) 28rem, 90vw" prioritaire=1 %}
+      </div>
     {% endif %}
   </header>
 
   <article class="fiche fiche-membre">
-
-    <div class="fiche-membre__corps">
-      <div class="fiche-membre__col-photo">
-        {% comment %}
-          `a_une_image` et non `fichier` : dans l'aperçu, la photo du brouillon
-          n'est pas encore publiée. Les autres gabarits publics gardent
-          `fichier`, qui écarte sans rien afficher — c'est le bon défaut là où
-          une image non publiée n'a rien à faire.
-        {% endcomment %}
-        {% if membre.photo and membre.photo.a_une_image %}
-          {% include "_image.html" with media=membre.photo classe="fiche-membre__photo" tailles="(min-width: 48rem) 30rem, 90vw" prioritaire=1 %}
+    {% comment %}
+      Les dates d'abord, avant la biographie : c'est l'information qu'on
+      vient chercher sur la page de quelqu'un qui joue, et la reléguer sous
+      un long texte revient à la cacher. Titre neutre à dessein — une
+      participation peut être une organisation, pas un passage sur scène.
+    {% endcomment %}
+    <section class="participations" aria-labelledby="titre-participations">
+      <h2 id="titre-participations">Prochaines participations</h2>
+      {% if participations %}
+        <ul class="agenda-cartes">
+          {% for participation in participations %}
+            {% include "vitrine/_carte_agenda.html" with e=participation.evenement role=participation.role sans_affiche=1 %}
+          {% endfor %}
+        </ul>
+        {% if autres_participations %}
+          <p class="participations__suite">
+            <a href="{% url 'vitrine:agenda' %}">Toutes les dates à l'agenda de la compagnie</a>
+          </p>
         {% endif %}
-        {% if membre.site_web or membre.liens_reseaux.all %}
-          <nav class="linktree" aria-label="Liens de {{ membre }}">
-            {% if membre.site_web %}
-              <a class="linktree__lien" href="{{ membre.site_web }}" rel="noopener nofollow" target="_blank">
-                <svg class="ico" aria-hidden="true"><use href="#ico-globe"></use></svg>
-                <span>Site web</span>
-              </a>
-            {% endif %}
-            {% for lien in membre.liens_reseaux.all %}
-              <a class="linktree__lien" href="{{ lien.url }}" rel="noopener nofollow" target="_blank">
-                <svg class="ico" aria-hidden="true"><use href="#ico-{{ lien.reseau }}"></use></svg>
-                <span>{{ lien.nom_affiche }}</span>
-              </a>
-            {% endfor %}
-          </nav>
-        {% endif %}
-      </div>
+      {% else %}
+        <p>Aucune prochaine date annoncée.</p>
+      {% endif %}
+    </section>
 
-      <div class="fiche-membre__col-parcours">
-        {% comment %}
-          Les dates d'abord, avant la biographie : c'est l'information qu'on
-          vient chercher sur la page de quelqu'un qui joue, et la reléguer sous
-          un long texte revient à la cacher. Titre neutre à dessein — une
-          participation peut être une organisation, pas un passage sur scène.
-        {% endcomment %}
-        <section class="participations" aria-labelledby="titre-participations">
-          <h2 id="titre-participations">Prochaines participations</h2>
-          {% if participations %}
-            <ul class="agenda-cartes">
-              {% for participation in participations %}
-                {% include "vitrine/_carte_agenda.html" with e=participation.evenement role=participation.role %}
-              {% endfor %}
-            </ul>
-            {% if autres_participations %}
-              <p class="participations__suite">
-                <a href="{% url 'vitrine:agenda' %}">Toutes les dates à l'agenda de la compagnie</a>
-              </p>
-            {% endif %}
-          {% else %}
-            <p>Aucune prochaine date annoncée.</p>
+    {% if membre.bio %}
+      <div class="fiche-membre__bio lecture lecture--chapeau">{{ membre.bio|linebreaks }}</div>
+    {% endif %}
+
+    {% if spectacles_portes %}
+      <section aria-labelledby="titre-spectacles">
+        <h2 id="titre-spectacles">Spectacles</h2>
+        <ul class="affiches">
+          {% for spectacle in spectacles_portes %}
+            {% include "vitrine/_carte_spectacle.html" %}
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+
+    {% if collaborations %}
+      <section aria-labelledby="titre-collaborations">
+        <h2 id="titre-collaborations">Collaborations</h2>
+        <ul class="affiches">
+          {% for spectacle in collaborations %}
+            {% include "vitrine/_carte_spectacle.html" %}
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+
+    {% if not spectacles_portes and not collaborations %}
+      <p>Aucun spectacle publié pour l'instant.</p>
+    {% endif %}
+
+    {% if membre.video_youtube %}
+      {% comment %}
+        Façade : la page ne porte AUCUNE ressource servie par YouTube — ni
+        cadre, ni vignette. La vignette est le piège de ce motif : prise sur
+        `i.ytimg.com`, elle EST la requête qu'on prétend refuser, et elle
+        part au chargement, avant tout clic.
+
+        Le lien fonctionne sans JavaScript : il ouvre la vidéo chez YouTube.
+        Un `<button>` aurait été mort dans ce cas, et rien ne l'aurait dit.
+        Avec JavaScript, le clic est intercepté et le cadre remplace le lien
+        sur place.
+      {% endcomment %}
+      <section class="video-clic" aria-labelledby="titre-video"
+               data-video-youtube="{{ membre.video_youtube }}">
+        <h2 id="titre-video">{{ membre.video_titre|default:"Vidéo" }}</h2>
+        {% if membre.video_texte %}
+          <p class="video-clic__texte">{{ membre.video_texte }}</p>
+        {% endif %}
+        <a class="video-clic__facade{% if membre.video_couverture.a_une_image %} video-clic__facade--couverte{% endif %}"
+           href="https://www.youtube.com/watch?v={{ membre.video_youtube }}"
+           rel="noopener">
+          {% if membre.video_couverture.a_une_image %}
+            {% include "_image.html" with media=membre.video_couverture largeur_affichee=736 tailles="(max-width: 46rem) 100vw, 736px" %}
           {% endif %}
-        </section>
+          <span class="video-clic__marque" aria-hidden="true"></span>
+          <span class="video-clic__libelle">
+            Lire la vidéo{% if membre.video_titre %} : {{ membre.video_titre }}{% endif %}
+          </span>
+        </a>
+        <p class="video-clic__avis">
+          Rien n'est chargé depuis YouTube avant votre clic.
+        </p>
+      </section>
+    {% endif %}
 
-        {% if membre.bio %}
-          <div class="fiche-membre__bio">{{ membre.bio|linebreaks }}</div>
-        {% endif %}
-
-        {% if spectacles_portes %}
-          <section aria-labelledby="titre-spectacles">
-            <h2 id="titre-spectacles">Spectacles</h2>
-            <ul class="cartes">
-              {% for spectacle in spectacles_portes %}
-                {% include "vitrine/_carte_spectacle.html" %}
-              {% endfor %}
-            </ul>
-          </section>
-        {% endif %}
-
-        {% if collaborations %}
-          <section aria-labelledby="titre-collaborations">
-            <h2 id="titre-collaborations">Collaborations</h2>
-            <ul class="cartes">
-              {% for spectacle in collaborations %}
-                {% include "vitrine/_carte_spectacle.html" %}
-              {% endfor %}
-            </ul>
-          </section>
-        {% endif %}
-
-        {% if not spectacles_portes and not collaborations %}
-          <p>Aucun spectacle publié pour l'instant.</p>
-        {% endif %}
-
-        {% if membre.video_youtube %}
-          {% comment %}
-            Façade : la page ne porte AUCUNE ressource servie par YouTube — ni
-            cadre, ni vignette. La vignette est le piège de ce motif : prise sur
-            `i.ytimg.com`, elle EST la requête qu'on prétend refuser, et elle
-            part au chargement, avant tout clic.
-
-            Le lien fonctionne sans JavaScript : il ouvre la vidéo chez YouTube.
-            Un `<button>` aurait été mort dans ce cas, et rien ne l'aurait dit.
-            Avec JavaScript, le clic est intercepté et le cadre remplace le lien
-            sur place.
-          {% endcomment %}
-          <section class="video-clic" aria-labelledby="titre-video"
-                   data-video-youtube="{{ membre.video_youtube }}">
-            <h2 id="titre-video">{{ membre.video_titre|default:"Vidéo" }}</h2>
-            {% if membre.video_texte %}
-              <p class="video-clic__texte">{{ membre.video_texte }}</p>
-            {% endif %}
-            <a class="video-clic__facade{% if membre.video_couverture.a_une_image %} video-clic__facade--couverte{% endif %}"
-               href="https://www.youtube.com/watch?v={{ membre.video_youtube }}"
-               rel="noopener">
-              {% if membre.video_couverture.a_une_image %}
-                {% include "_image.html" with media=membre.video_couverture largeur_affichee=736 tailles="(max-width: 46rem) 100vw, 736px" %}
-              {% endif %}
-              <span class="video-clic__marque" aria-hidden="true"></span>
-              <span class="video-clic__libelle">
-                Lire la vidéo{% if membre.video_titre %} : {{ membre.video_titre }}{% endif %}
-              </span>
-            </a>
-            <p class="video-clic__avis">
-              Rien n'est chargé depuis YouTube avant votre clic.
-            </p>
-          </section>
-        {% endif %}
-
-        {% if bluesky_handle %}
-          {% comment %}
-            Chargement au clic uniquement : aucune requête vers Bluesky tant que
-            l'internaute n'a pas cliqué (RGPD — pas de tiers non consenti).
-          {% endcomment %}
-          <section class="bluesky-feed" aria-labelledby="titre-bluesky" data-bluesky-handle="{{ bluesky_handle }}">
-            <h2 id="titre-bluesky">Bluesky</h2>
-            <p class="bluesky-feed__compte">@{{ bluesky_handle }}</p>
-            <button type="button" class="lien-bouton" data-bluesky-charger>
-              Voir les derniers posts
-            </button>
-            <div class="bluesky-feed__posts" aria-live="polite"></div>
-          </section>
-        {% endif %}
-      </div>
-    </div>
+    {% if bluesky_handle %}
+      {% comment %}
+        Chargement au clic uniquement : aucune requête vers Bluesky tant que
+        l'internaute n'a pas cliqué (RGPD — pas de tiers non consenti).
+      {% endcomment %}
+      <section class="bluesky-feed" aria-labelledby="titre-bluesky" data-bluesky-handle="{{ bluesky_handle }}">
+        <h2 id="titre-bluesky">Bluesky</h2>
+        <p class="bluesky-feed__compte">@{{ bluesky_handle }}</p>
+        <button type="button" class="lien-bouton" data-bluesky-charger>
+          Voir les derniers posts
+        </button>
+        <div class="bluesky-feed__posts" aria-live="polite"></div>
+      </section>
+    {% endif %}
   </article>
 {% endblock %}
 

@@ -30,6 +30,11 @@
   --couleur-muet: #5c5560;
   --bordure: #e8e1d9;
 
+  /* Bandeau de tête des pages publiques, en-tête compris */
+  --champ: var(--couleur-primaire);
+  --champ-texte: #fff;
+  --champ-ombre: var(--ink); /* aplat décalé sous la grande affiche */
+
   /* Profondeur */
   --ombre: 0 1px 2px rgba(24, 19, 28, 0.06), 0 8px 24px rgba(24, 19, 28, 0.07);
   --ombre-forte: 0 6px 14px rgba(24, 19, 28, 0.12), 0 18px 40px rgba(24, 19, 28, 0.14);
@@ -252,62 +257,6 @@ main {
 /* L'écart avec le pied, que sa marge automatique ne garantit plus. */
 body > :has(+ .site-pied) {
   margin-bottom: 4rem;
-}
-
-/* Hero (accueil) — bloc sombre, grande typo, éclat ambre */
-.hero {
-  position: relative;
-  overflow: hidden;
-  background: var(--ink);
-  color: #fff;
-  border-radius: var(--rayon-lg);
-  padding: clamp(1.75rem, 5vw, 3.5rem);
-  margin-block: 0.5rem 3rem;
-}
-.hero::after {
-  content: "";
-  position: absolute;
-  right: -6rem;
-  top: -6rem;
-  width: 18rem;
-  height: 18rem;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 183, 3, 0.22), transparent 70%);
-  pointer-events: none;
-}
-.hero > * {
-  position: relative;
-}
-.hero__titre {
-  font-family: var(--police-titre);
-  font-size: clamp(2.2rem, 6vw, 3.6rem);
-  font-weight: var(--graisse-titre);
-  letter-spacing: -0.03em;
-  line-height: 1.02;
-  margin: 0;
-}
-.hero__titre .accent {
-  color: var(--accent);
-  /* L'accroche est saisie par le bureau : sa longueur est inconnue. En bloc et
-     plus petite que le nom, elle se replie proprement au lieu d'écraser le
-     titre — une accroche de trois mots comme une de dix restent lisibles. */
-  display: block;
-  font-size: 0.62em;
-  line-height: 1.12;
-  margin-top: 0.15em;
-  max-width: 20ch;
-}
-.hero__intro {
-  font-size: 1.15rem;
-  color: rgba(255, 255, 255, 0.85);
-  max-width: 42rem;
-  margin: 1rem 0 0;
-}
-.hero__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-top: 1.75rem;
 }
 
 /* Mise en page de l'espace connecté : sidebar de navigation + contenu.
@@ -674,7 +623,11 @@ body > :has(+ .site-pied) {
   margin: 0 auto;
   max-width: 34rem;
 }
-.etat-vide__actions {
+.etat-vide .etat-vide__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
   margin-top: 1.25rem;
 }
 
@@ -844,16 +797,6 @@ h3 {
   font-size: 1.15rem;
   font-weight: 700;
 }
-/* Sur-titre / étiquette (uppercase, tracké) — accent « punchy » */
-.eyebrow {
-  display: inline-block;
-  font-size: 0.78rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--couleur-lien); /* token adaptatif (lisible en mode sombre) */
-}
-
 /* Grille de cartes responsive */
 .cartes {
   list-style: none;
@@ -1037,39 +980,8 @@ h3 {
   vertical-align: -0.2em;
 }
 
-/* Fiche membre : portrait à gauche, parcours (spectacles / collaborations) à
-   droite. Mobile : empilé. Desktop (≥48rem) : deux colonnes, photo sticky. */
-.fiche-membre__corps {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-.fiche-membre__photo {
-  width: 100%;
-  height: auto;
-  border-radius: var(--rayon);
-}
-.fiche-membre__col-photo .fiche__liens {
-  margin-top: 1rem;
-}
-@media (min-width: 48rem) {
-  .fiche-membre__corps {
-    flex-direction: row;
-    align-items: flex-start;
-  }
-  .fiche-membre__col-photo {
-    flex: 0 0 16rem;
-    position: sticky;
-    top: 1rem;
-  }
-  .fiche-membre__col-parcours {
-    flex: 1;
-    min-width: 0;
-  }
-}
-
-/* Fiche spectacle : affiche à gauche (sticky), infos à droite. Même schéma que
-   la fiche membre. Mobile : empilé (affiche puis infos). Desktop (≥48rem) : 2 col. */
+/* Aperçu d'un spectacle ou d'une date dans l'espace connecté : affiche à gauche
+   (sticky), infos à droite. Mobile : empilé (affiche puis infos). Desktop (≥48rem) : 2 col. */
 .fiche-spectacle__corps {
   display: flex;
   flex-direction: column;
@@ -1428,52 +1340,83 @@ th.montant {
 }
 
 /* Groupes par mois */
-.agenda-mois {
-  margin-top: 1.75rem;
-}
 .agenda-mois__titre {
-  /* Le plancher du `clamp()` global des h2 : le mois groupe des titres
-     d'événements en 1.15rem, il ne peut pas leur passer dessous. À 1.05rem il
-     le faisait, et le plan des titres — qui ne regarde que les NIVEAUX — ne
-     pouvait pas le voir. La même carte, sur la fiche artiste, vit déjà sous un
-     h2 sans classe, donc sous ce clamp : l'agenda rejoint son voisin. */
-  font-size: 1.4rem;
-  text-transform: capitalize;
-  color: var(--couleur-lien);
-  border-bottom: 2px solid var(--couleur-primaire-clair);
-  padding-bottom: 0.35rem;
-  margin-bottom: 0.9rem;
+  /* Toujours au-dessus des titres d'événements qu'il groupe (1.2rem) : à 1.05rem
+     il leur passait dessous, ce que le plan des titres ne pouvait pas voir. */
+  font-size: 1.9rem;
+}
+.agenda-mois__titre::first-letter {
+  text-transform: uppercase;
 }
 
-/* Cartes d'événement (vue liste) */
+/* Dates : l'affiche, puis le jour en grand. Une seule forme pour l'accueil,
+   l'agenda et la page d'un artiste. */
 .agenda-cartes {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+  display: grid;
+  gap: 1.25rem 2rem;
+}
+@media (min-width: 48rem) {
+  .page-publique .agenda-cartes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 72rem) {
+  .page-publique .agenda-cartes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .agenda-carte {
   position: relative;
-  display: flex;
-  gap: 1rem;
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--bordure);
-  border-radius: var(--rayon);
-  background: var(--surface);
-  box-shadow: var(--ombre);
-  transition:
-    transform 0.15s ease,
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: 1.1rem;
+  align-items: start;
 }
-.agenda-carte--lien:hover {
-  transform: translateY(-2px);
-  border-color: var(--couleur-primaire);
-  box-shadow: var(--ombre-forte);
+.agenda-carte__affiche,
+.agenda-carte__aplat {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
 }
-/* Carte entière cliquable (vers le spectacle) — lien étiré */
+/* Sans affiche : un rond d'accent sur la couleur du site. Pas le jour, que la
+   ligne d'à côté dit déjà. */
+.agenda-carte__aplat {
+  display: block;
+  background: radial-gradient(
+    circle at 50% 42%,
+    var(--accent) 0 1.9rem,
+    var(--couleur-primaire) calc(1.9rem + 1px)
+  );
+}
+/* Sans image du tout : là où la page montre déjà les affiches. */
+.agenda-carte--texte {
+  grid-template-columns: minmax(0, 1fr);
+  padding-top: 0.9rem;
+  border-top: 3px solid var(--couleur-primaire);
+}
+.agenda-carte__corps {
+  /* La colonne est étroite : un long mot sortait de l'écran à 320 px. */
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+.agenda-carte__date {
+  margin: 0;
+  font-family: var(--police-titre);
+  font-size: 1.6rem;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--couleur-lien);
+}
+.agenda-carte__titre {
+  margin: 0.35rem 0;
+  font-size: 1.2rem;
+  line-height: 1.15;
+}
+/* Carte entière cliquable (vers la date) — lien étiré */
 .agenda-carte__lien {
   color: inherit;
   text-decoration: none;
@@ -1483,108 +1426,34 @@ th.montant {
   position: absolute;
   inset: 0;
 }
-.agenda-carte--lien:hover .agenda-carte__titre {
+.agenda-carte:hover .agenda-carte__lien {
   text-decoration: underline;
 }
 /* Étiquette « Aujourd'hui / Demain » */
 .agenda-tag {
-  display: inline-block;
-  margin-bottom: 0.25rem;
-  padding: 0.05rem 0.5rem;
-  border-radius: 999px;
-  background: var(--couleur-primaire);
-  color: #fff;
-  font-size: 0.75rem;
+  display: table;
+  margin-bottom: 0.35rem;
+  padding: 0.25rem 0.5rem;
+  background: var(--accent);
+  color: var(--ink);
+  font-family: system-ui, sans-serif;
+  font-size: 0.85rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0;
 }
-.agenda-carte__date {
-  flex: 0 0 3.75rem;
-  align-self: flex-start;
-  text-align: center;
-  line-height: 1.1;
-  border-radius: var(--rayon);
-  background: var(--couleur-primaire-clair);
-  color: var(--couleur-lien);
-  padding: 0.4rem 0;
-}
-.agenda-carte__jsem {
-  display: block;
-  text-transform: uppercase;
-  font-size: 0.75rem;
-  letter-spacing: 0.05em;
-}
-.agenda-carte__jour {
-  display: block;
-  font-size: 1.7rem;
-  font-weight: 800;
-}
-.agenda-carte__corps {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.agenda-carte__titre {
-  margin: 0 0 0.3rem;
-  font-size: 1.15rem;
-}
-.agenda-carte__titre a {
-  text-decoration: none;
-}
-.agenda-carte__titre a:hover {
-  text-decoration: underline;
-}
-.agenda-carte__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem 1rem;
-  margin: 0 0 0.35rem;
-  color: var(--couleur-muet);
-  font-size: 0.92rem;
-}
-.agenda-carte__meta span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-.agenda-carte__meta .ico {
-  width: 1rem;
-  height: 1rem;
-  flex: 0 0 auto;
-}
-.agenda-carte__spectacle {
-  margin: 0 0 0.3rem;
-  font-size: 0.92rem;
-}
-/* Rôle tenu sur cette date, sur la page de la personne concernée. */
-.agenda-carte__role {
-  margin: 0 0 0.3rem;
-  font-size: 0.92rem;
-  color: var(--couleur-muet);
-}
-.participations__suite {
-  margin: 0.75rem 0 0;
-  font-size: 0.95rem;
-}
+.agenda-carte__meta,
+.agenda-carte__role,
+.agenda-carte__spectacle,
 .agenda-carte__desc {
-  margin: 0.35rem 0 0;
-  font-size: 0.95rem;
+  margin: 0 0 0.25rem;
 }
-.agenda-carte__affiche {
-  flex: 0 0 5.5rem;
-  align-self: flex-start;
+.agenda-carte__role,
+.agenda-carte__desc {
+  color: var(--couleur-muet);
 }
-.agenda-carte__affiche img {
-  display: block;
-  width: 5.5rem;
-  height: 7.5rem;
-  object-fit: cover;
-  border-radius: var(--rayon);
-}
-@media (max-width: 34rem) {
-  .agenda-carte__affiche {
-    display: none;
-  }
+.agenda-suite,
+.participations__suite {
+  margin-top: 1.5rem;
 }
 
 /* Calendrier */
@@ -3520,8 +3389,12 @@ summary.lien-bouton::-webkit-details-marker {
   margin: 0;
   font-weight: 600;
 }
-.panneau__bio {
+.panneau__bio,
+.panneau__projets {
   margin: 0;
+}
+.panneau__projets a {
+  color: #fff;
 }
 .panneau__liens {
   list-style: none;
@@ -3597,8 +3470,458 @@ summary.lien-bouton::-webkit-details-marker {
 }
 
 /* =========================================================================
-   THÈMES DE TEST — palettes & dosage du sombre (bascule ?theme=1..18, dev only)
-   À figer sur le choix retenu, puis retirer le sélecteur + les variantes.
+   PAGES PUBLIQUES — « grandes affiches », choisi le 25 décembre 2026
+   (`pilotage/VIT-3.md`). Un aplat de couleur d'un bord à l'autre, l'affiche en
+   grand, la date sur fond d'accent. Angles droits et pas de cartes blanches :
+   l'espace connecté garde les siens, d'où la portée `.page-publique`.
+   ========================================================================= */
+.page-publique {
+  --rayon: 0;
+  --rayon-lg: 0;
+}
+.page-publique h1.etat-vide__titre {
+  font-size: clamp(2rem, 5vw, 3rem);
+}
+.page-publique .site-entete {
+  background: var(--champ);
+  border-bottom: 0;
+}
+.page-encre .site-entete {
+  background: var(--ink);
+}
+
+/* L'aplat déborde du conteneur par une ombre géante, rognée en hauteur : pas de
+   `100vw`, qui compte la barre de défilement et fait déborder la page. */
+.hero,
+.page-publique .page-tete {
+  background: var(--champ);
+  color: var(--champ-texte);
+}
+.page-publique .hero,
+.page-publique .page-tete {
+  box-shadow: 0 0 0 100vmax var(--champ);
+  clip-path: inset(0 -100vmax);
+}
+.hero {
+  display: grid;
+  gap: 1.75rem;
+  padding-block: 1.5rem 3rem;
+}
+.page-publique .hero--encre {
+  box-shadow: 0 0 0 100vmax var(--ink);
+}
+.hero--encre {
+  --champ-ombre: var(--accent);
+  background: var(--ink);
+  color: #fff;
+}
+.page-publique main > :is(.hero, .page-tete):first-child {
+  /* Rejoint l'en-tête, et mord d'un pixel : à une hauteur fractionnaire, un
+     filet clair passait entre les deux aplats. */
+  margin-top: calc(-2.5rem - 1px);
+}
+.layout-espace .hero {
+  padding: 1.5rem;
+}
+.hero a:focus-visible,
+.page-publique .site-entete :is(a, button):focus-visible,
+.page-publique .page-tete a:focus-visible {
+  outline-color: currentColor;
+}
+.hero .ticket:focus-visible {
+  outline-color: var(--champ-texte);
+}
+.hero--encre a:focus-visible {
+  outline-color: #fff;
+}
+.hero__texte {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 1rem;
+  min-width: 0;
+}
+.hero__texte > * {
+  margin: 0;
+  max-width: 100%;
+}
+.hero__titre {
+  font-size: clamp(2.5rem, 6.4vw, 5.4rem);
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+/* L'accroche est saisie en minuscules, pour suivre le nom : seule, elle ouvre
+   la phrase. */
+.hero__accroche {
+  display: block;
+}
+.hero__accroche::first-letter {
+  text-transform: uppercase;
+}
+.hero__sous,
+.hero__intro {
+  font-size: clamp(1.2rem, 2.2vw, 1.6rem);
+  line-height: 1.4;
+}
+.hero__intro {
+  max-width: 34em;
+}
+.hero__annonce {
+  font-weight: 600;
+}
+.hero__retour {
+  margin: 0;
+}
+.hero__retour a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: inherit;
+}
+.hero__affiche {
+  display: block;
+  width: calc(100% - 0.6rem);
+  height: auto;
+  box-shadow: 0.6rem 0.6rem 0 var(--champ-ombre);
+}
+.hero .linktree {
+  flex-flow: row wrap;
+}
+.hero .encart {
+  color: var(--couleur-texte);
+}
+.hero--fin {
+  margin-top: 4rem;
+  padding-block: clamp(3rem, 7vw, 5.5rem);
+}
+/* Dernier aplat de la page : il touche le pied. */
+.page-publique main:has(> .hero--fin:last-child) {
+  padding-bottom: 0;
+}
+.page-publique:has(.hero--fin) > :has(+ .site-pied) {
+  margin-bottom: 0;
+}
+
+.ticket {
+  display: flex;
+  flex-wrap: wrap; /* au texte maximal, le lieu passe sous le jour */
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.9rem 1.1rem;
+  background: var(--accent);
+  color: var(--ink);
+  text-decoration: none;
+}
+.hero__texte > .ticket {
+  max-width: 34rem;
+}
+.ticket__jour {
+  flex: none;
+  min-width: 1.15em;
+  font-family: var(--police-titre);
+  font-size: clamp(3.2rem, 6vw, 4.2rem);
+  line-height: 0.85;
+  letter-spacing: -0.05em;
+}
+.ticket__jour small {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 1.05rem;
+  line-height: 1;
+  letter-spacing: 0;
+}
+.ticket__corps {
+  flex: 1 1 9rem;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ticket__corps > span {
+  display: block;
+}
+.ticket__titre {
+  font-family: var(--police-titre);
+  font-size: 1.3rem;
+  line-height: 1.15;
+}
+.ticket__quand {
+  font-weight: 700;
+}
+a.ticket:hover .ticket__quand {
+  text-decoration: underline;
+}
+
+@media (min-width: 48rem) {
+  .page-publique .hero:has(.hero__image) {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 4vw;
+    /* L'affiche dépasse de l'aplat, par le bas. */
+    clip-path: inset(0 -100vmax -5rem);
+    box-shadow: none;
+    padding-bottom: 0;
+    background: none;
+    position: relative;
+    margin-bottom: 7rem;
+  }
+  .page-publique .hero:has(.hero__image)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--champ);
+    box-shadow: 0 0 0 100vmax var(--champ);
+    clip-path: inset(0 -100vmax);
+  }
+  .page-publique .hero--encre:has(.hero__image)::before {
+    background: var(--ink);
+    box-shadow: 0 0 0 100vmax var(--ink);
+  }
+  .page-publique .hero:has(.hero__image) .hero__texte {
+    padding-block: 1.5rem 3rem;
+  }
+  .page-publique .hero__image {
+    align-self: end;
+    margin-bottom: -4rem;
+  }
+  .page-publique .hero__affiche {
+    max-height: 40rem;
+    width: auto;
+    max-width: calc(100% - 0.6rem);
+    margin-left: auto;
+  }
+}
+
+/* En-tête simple (agenda, galerie, contact…) : le même aplat, sans affiche. */
+.page-publique .page-tete {
+  padding-block: 1.75rem 2.25rem;
+  border-bottom: 0;
+}
+.page-publique .page-tete h1 {
+  font-size: clamp(2.4rem, 6vw, 4.6rem);
+  line-height: 1;
+}
+.page-publique .page-tete :is(.page-tete__sous, .page-tete__eyebrow) {
+  color: inherit;
+}
+
+/* Mur d'affiches. Au téléphone il défile sur le côté, l'affiche suivante dépasse
+   pour le dire ; `--grille` (la liste complète) reste en deux colonnes. */
+.affiches {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1.5rem 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 47.999rem) {
+  .affiches:not(.affiches--grille):has(> :nth-child(2)) {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--espace);
+    margin-inline: calc(var(--espace) * -1);
+    padding: 0.3rem var(--espace);
+  }
+  .affiches:not(.affiches--grille) > .affiche-carte {
+    flex: 0 0 70%;
+    scroll-snap-align: start;
+  }
+}
+@media (min-width: 48rem) {
+  .affiches {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2rem 1.5rem;
+  }
+  .affiches:has(> :nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.affiche-carte {
+  position: relative;
+  min-width: 0;
+}
+.affiche-carte__image,
+.affiche-carte__aplat {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+}
+.affiche-carte__aplat {
+  display: flex;
+  align-items: flex-end;
+  padding: 1rem;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  background: var(--couleur-primaire);
+  color: #fff;
+  font-family: var(--police-titre);
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.affiche-carte__titre {
+  margin: 0.8rem 0 0.2rem;
+  font-size: 1.25rem;
+  line-height: 1.15;
+}
+.affiche-carte__titre a {
+  color: inherit;
+  text-decoration: none;
+}
+.affiche-carte__titre.affiche-carte__aplat {
+  margin: 0 0 0.8rem;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  line-height: 1;
+}
+.affiche-carte__titre a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.affiche-carte:hover .affiche-carte__titre a {
+  text-decoration: underline;
+}
+.affiche-carte__titre a:focus-visible {
+  outline: none;
+}
+.affiche-carte:has(a:focus-visible),
+.agenda-carte:has(a:focus-visible) {
+  outline: 3px solid var(--couleur-lien);
+  outline-offset: 3px;
+}
+.agenda-carte__lien:focus-visible {
+  outline: none;
+}
+.affiche-carte__statut {
+  margin: 0;
+  color: var(--couleur-lien);
+  font-weight: 600;
+}
+
+/* Textes longs, et leur premier paragraphe en plus grand. */
+.lecture {
+  max-width: var(--largeur-texte);
+}
+.lecture--chapeau > p:first-child {
+  font-size: clamp(1.2rem, 2.2vw, 1.6rem);
+  line-height: 1.4;
+}
+.fiche-membre__bio {
+  margin-top: 2.75rem;
+}
+
+.distribution {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1.25rem 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+}
+.distribution__ligne {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.distribution__photo {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  margin-bottom: 0.6rem;
+}
+.distribution__nom {
+  font-family: var(--police-titre);
+  font-size: 1.1rem;
+  line-height: 1.2;
+}
+.distribution__role {
+  color: var(--couleur-muet);
+}
+.liste-dates {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.liste-dates li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  padding-block: 0.7rem;
+  border-top: 1px solid var(--couleur-muet);
+}
+.liste-dates a {
+  font-weight: 700;
+}
+
+/* La troupe : portraits francs, sans carte blanche ni ombre. */
+.page-publique .carte--membre {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  text-align: left;
+  overflow: visible;
+}
+.page-publique .carte--membre:hover,
+.page-publique .carte--membre:focus-within {
+  transform: none;
+}
+.page-publique .carte--membre .carte__image {
+  aspect-ratio: 4 / 5;
+}
+.page-publique .carte--membre :is(.carte__titre, .carte__meta, .carte-membre__projets) {
+  margin-inline: 0;
+}
+.page-publique .carte--membre .carte__titre {
+  font-size: 1.25rem;
+}
+.page-publique .carte--membre .carte__meta {
+  font-size: 1rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.page-publique .carte-membre__projets li {
+  align-items: flex-start;
+}
+.page-publique .panneau {
+  min-height: 22rem;
+}
+/* Empilé, le panneau grandit avec son texte : en position absolue, une longue
+   présentation sortait par le haut et se trouvait rognée. */
+@media (max-width: 47.999rem) {
+  .page-publique .panneau__contenu {
+    position: relative;
+    min-height: inherit;
+  }
+}
+.page-publique .panneau__nom {
+  font-family: var(--police-titre);
+  font-size: 1.5rem;
+  line-height: 1.05;
+}
+@media (min-width: 48rem) {
+  .page-publique .membres-accordeon {
+    height: 30rem;
+  }
+  .page-publique .panneau {
+    min-height: 0;
+  }
+}
+@media (max-width: 39.999rem) {
+  .page-publique .cartes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* =========================================================================
+   PALETTES — au choix du visiteur (?theme=1..18, retenu dans un cookie).
+   Par défaut : la 5, « nuit bleue » (25 décembre 2026).
    Rail : sombre par défaut ; « rail clair » = bundle de tokens partagé.
    1 bordeaux chaud · 2 sombre chaud · 3 clair · 4 prune/rose · 5 nuit bleue ·
    6 charbon/corail · 7 forêt/terracotta · 8 bleu canard/cuivre · 9 indigo/or ·
@@ -3646,6 +3969,8 @@ html[data-theme="1"] {
 /* 2 — sombre chaud partout, rail compris (bordeaux très profond) */
 html[data-theme="2"] {
   --ink: #2a1220;
+  --champ: var(--ink);
+  --champ-ombre: var(--couleur-primaire);
 }
 
 /* 4 — velours prune & rose magenta + or · rail sombre prune */
@@ -3806,9 +4131,12 @@ html[data-theme="18"] {
   --accent: #2fbbfd;
 }
 
-/* 3 — clair : en-tête bordeaux, hero crème, pied bordeaux (rail clair) */
+/* 3 — clair : en-tête bordeaux, bandeau crème, pied bordeaux (rail clair) */
 html[data-theme="3"] {
   --ink: #2a1220;
+  --champ: var(--surface-alt);
+  --champ-texte: var(--couleur-texte);
+  --champ-ombre: var(--couleur-primaire);
 }
 html[data-theme="3"] .site-entete {
   background: var(--couleur-primaire);
@@ -3819,31 +4147,6 @@ html[data-theme="3"] .site-pied {
   border-top-color: #7a1730;
   color: rgba(255, 255, 255, 0.85);
 }
-html[data-theme="3"] .hero {
-  background: var(--surface-alt);
-  color: var(--couleur-texte);
-}
-html[data-theme="3"] .hero__titre {
-  color: var(--couleur-texte);
-}
-html[data-theme="3"] .hero__titre .accent {
-  color: var(--couleur-lien);
-}
-html[data-theme="3"] .hero__intro {
-  color: var(--couleur-muet);
-}
-html[data-theme="3"] .hero::after {
-  background: radial-gradient(circle, rgba(160, 31, 60, 0.12), transparent 70%);
-}
-html[data-theme="3"] .hero .lien-bouton--ghost {
-  border-color: var(--couleur-lien);
-  color: var(--couleur-lien);
-}
-html[data-theme="3"] .hero .lien-bouton--ghost:hover {
-  background: var(--couleur-primaire-clair);
-}
-
-
 /* =========================================================================
    MODE SOMBRE × PALETTE
    `html.sombre` (plus haut) et `html[data-theme=N]` pèsent la même

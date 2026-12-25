@@ -3,10 +3,8 @@
 {% block title %}Réserver — {{ evenement.titre }}{% endblock %}
 
 {% block contenu %}
-  <p><a href="{% url 'vitrine:evenement' evenement.pk %}">← Retour à l'événement</a></p>
-
   <header class="page-tete">
-    <span class="page-tete__eyebrow">Agenda · Réservation</span>
+    <p class="hero__retour"><a href="{% url 'vitrine:evenement' evenement.pk %}">← Retour à la date</a></p>
     <h1>Réserver pour « {{ evenement.titre }} »</h1>
     <p class="page-tete__sous">
       {{ evenement.date_debut|date:"l j F Y" }}, {{ evenement.date_debut|date:"G\hi" }}

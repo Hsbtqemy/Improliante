@@ -1,0 +1,13 @@
+{% comment %}
+  La date en grand, sur aplat d'accent, dans le bandeau de tête. Attend `e` (un
+  Evenement) ; `avec_titre` ajoute le titre quand la page ne le dit pas déjà.
+{% endcomment %}
+<a class="ticket" href="{% url 'vitrine:evenement' e.pk %}">
+  <span class="ticket__jour">{{ e.date_debut|date:"j" }} <small>{{ e.date_debut|date:"F" }}</small></span>
+  <span class="ticket__corps">
+    {% if avec_titre %}<span class="ticket__titre">{{ e.titre }}</span>{% endif %}
+    <span class="ticket__quand">{{ e.date_debut|date:"l"|capfirst }}, {{ e.date_debut|date:"G\hi" }}</span>
+    {% firstof e.lieu_texte e.lieu.nom as lieu_nom %}
+    {% if lieu_nom %}<span class="ticket__lieu">{{ lieu_nom }}</span>{% endif %}
+  </span>
+</a>

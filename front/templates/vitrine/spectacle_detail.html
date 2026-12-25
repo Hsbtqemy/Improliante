@@ -7,57 +7,72 @@
 {% block og_description %}{{ spectacle.synopsis|truncatewords:30 }}{% endblock %}
 
 {% block contenu %}
-  <p><a href="{% url 'vitrine:spectacles' %}">← Retour aux spectacles</a></p>
-
-  <header class="page-tete">
-    <span class="page-tete__eyebrow">Spectacles &amp; projets</span>
-    <h1>{{ spectacle.titre }}</h1>
-    <p class="page-tete__sous">
-      {{ spectacle.get_statut_projet_display }} ·
-      {{ spectacle.get_type_portage_display }}
-    </p>
+  <header class="hero">
+    <div class="hero__texte">
+      <p class="hero__retour"><a href="{% url 'vitrine:spectacles' %}">← Tous les spectacles</a></p>
+      <h1 class="hero__titre">{{ spectacle.titre }}</h1>
+      <p class="hero__sous">{{ spectacle.get_statut_projet_display }} · {{ spectacle.get_type_portage_display }}</p>
+      {% for evenement in prochaines_dates|slice:":2" %}
+        {% if evenement.titre != spectacle.titre %}
+          {% include "vitrine/_ticket.html" with e=evenement avec_titre=1 %}
+        {% else %}
+          {% include "vitrine/_ticket.html" with e=evenement %}
+        {% endif %}
+      {% endfor %}
+    </div>
+    {% if spectacle.affiche and spectacle.affiche.fichier %}
+      <div class="hero__image">
+        {% include "_image.html" with media=spectacle.affiche classe="hero__affiche" tailles="(min-width: 48rem) 28rem, 90vw" prioritaire=1 %}
+      </div>
+    {% endif %}
   </header>
 
   <article class="fiche">
-    <div class="fiche-spectacle__corps">
-      {% if spectacle.affiche and spectacle.affiche.fichier %}
-        <div class="fiche-spectacle__col-affiche">
-          {% include "_image.html" with media=spectacle.affiche classe="fiche-spectacle__affiche" tailles="(min-width: 48rem) 30rem, 90vw" prioritaire=1 %}
-        </div>
-      {% endif %}
+    {% if spectacle.synopsis %}
+      <h2>Synopsis</h2>
+      <div class="lecture lecture--chapeau">{{ spectacle.synopsis|linebreaks }}</div>
+    {% endif %}
 
-      <div class="fiche-spectacle__col-infos">
-        {% if spectacle.synopsis %}
-          <h2>Synopsis</h2>
-          {{ spectacle.synopsis|linebreaks }}
-        {% endif %}
+    {% if spectacle.note_intention %}
+      <h2>Note d'intention</h2>
+      <div class="lecture">{{ spectacle.note_intention|linebreaks }}</div>
+    {% endif %}
 
-        {% if spectacle.note_intention %}
-          <h2>Note d'intention</h2>
-          {{ spectacle.note_intention|linebreaks }}
-        {% endif %}
+    {% if distribution %}
+      <h2>Distribution</h2>
+      <ul class="distribution">
+        {% for ligne in distribution %}
+          {% comment %}
+            Portrait et lien seulement pour qui a choisi d'être visible sur le
+            site : les autres, membres ou invités, gardent leur nom et leur rôle.
+          {% endcomment %}
+          <li class="distribution__ligne">
+            {% if ligne.membre and ligne.membre.visible_sur_site %}
+              {% if ligne.membre.photo and ligne.membre.photo.fichier %}
+                {% include "_image.html" with media=ligne.membre.photo classe="distribution__photo" tailles="(min-width: 48rem) 12rem, 30vw" decoratif=1 %}
+              {% endif %}
+              <a class="distribution__nom" href="{{ ligne.membre.get_absolute_url }}">{{ ligne.membre }}</a>
+            {% else %}
+              <span class="distribution__nom">{% if ligne.membre %}{{ ligne.membre }}{% else %}{{ ligne.nom_externe }}{% endif %}</span>
+            {% endif %}
+            <span class="distribution__role">{{ ligne.role }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
 
-        {% with distribution=spectacle.distribution.all %}
-          {% if distribution %}
-            <h2>Distribution</h2>
-            <ul>
-              {% for ligne in distribution %}<li>{{ ligne }}</li>{% endfor %}
-            </ul>
-          {% endif %}
-        {% endwith %}
-
-        {% if prochaines_dates %}
-          <h2>Prochaines dates</h2>
-          <ul>
-            {% for evenement in prochaines_dates %}
-              <li>
-                <a href="{% url 'vitrine:evenement' evenement.pk %}">{{ evenement.titre }}</a>
-                — {{ evenement.date_debut|date:"DATETIME_FORMAT" }}
-              </li>
-            {% endfor %}
-          </ul>
-        {% endif %}
-      </div>
-    </div>
+    {% if prochaines_dates|length > 2 %}
+      <h2>Dates suivantes</h2>
+      <ul class="liste-dates">
+        {% for evenement in prochaines_dates|slice:"2:" %}
+          <li>
+            <a href="{% url 'vitrine:evenement' evenement.pk %}">{{ evenement.date_debut|date:"l j F Y" }}, {{ evenement.date_debut|date:"G\hi" }}</a>
+            {% firstof evenement.lieu_texte evenement.lieu.nom as lieu_nom %}
+            {% if evenement.titre != spectacle.titre %}<span>{{ evenement.titre }}</span>{% endif %}
+            {% if lieu_nom %}<span>{{ lieu_nom }}</span>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
   </article>
 {% endblock %}

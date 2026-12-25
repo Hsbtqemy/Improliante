@@ -164,12 +164,18 @@ def test_association_affiche_vedette_et_grille(client, db):
     reponse = client.get("/association/")
     corps = reponse.content.decode()
     assert "À la une" in corps  # section vedette (accordéon)
-    assert "Tous les membres" in corps  # grille exhaustive
-    assert "MembreA" in corps
+    assert "Les autres membres" not in corps  # il n'y en a pas d'autre
+    assert corps.count(">MembreA") == 1
     assert all(m.visible_sur_site for m in reponse.context["vedette"])
 
 
 def test_association_montre_les_projets_en_cours_des_membres(client, db):
+    # Six membres « à la une » remplissent l'accordéon : le porteur va en grille,
+    # où chaque projet porte son étiquette.
+    for i in range(6):
+        une = _membre(f"Une{i}", visible=True)
+        une.mis_en_avant = True
+        une.save()
     membre = _membre("MembrePorteur", visible=True)
     projet = Spectacle.objects.create(
         titre="MonProjetPerso",
@@ -1159,7 +1165,10 @@ def test_chaque_page_de_la_vitrine_a_un_seul_en_tete_de_page():
         if gabarit.name in exceptions:
             continue
         texte = gabarit.read_text(encoding="utf-8")
-        if texte.count("<h1") != 1 or texte.count('class="page-tete"') != 1:
+        # Deux formes d'en-tête depuis « grandes affiches » : le bandeau simple,
+        # et le grand bandeau avec affiche des fiches. Une seule par page.
+        entetes = texte.count('class="page-tete"') + texte.count('<header class="hero')
+        if texte.count("<h1") != 1 or entetes != 1:
             fautifs.append(gabarit.name)
 
     assert not fautifs, "en-tête absent ou dupliqué : " + ", ".join(fautifs)
@@ -1252,6 +1261,7 @@ _PAIRES_AA = [
     ("accent sur teinte claire", "--couleur-lien", "--couleur-primaire-clair", None, 4.5),
     ("blanc sur bouton primaire", "#ffffff", "--couleur-primaire", None, 4.5),
     ("blanc sur en-tête", "#ffffff", "--ink", None, 4.5),
+    ("texte du bandeau de tête", "--champ-texte", "--champ", None, 4.5),
     ("texte sur teinte claire", "--couleur-texte", "--couleur-primaire-clair", None, 4.5),
     ("item courant du rail", "--rail-actif-texte", "--rail-actif-bg", "--rail-bg", 4.5),
     # Le rail était hors mesure : ses titres de groupe tombaient à 4,37 sur les
@@ -1454,7 +1464,7 @@ def test_le_hero_nomme_l_association_sur_une_installation_neuve(client, db):
     de capturer : la capture était juste, l'installation neuve ne l'était pas."""
     import re
 
-    from django.utils.html import escape
+    from django.utils.html import escape, strip_tags
 
     parametres = ParametresAssociation.load()  # rien n'a été saisi
 
@@ -1463,7 +1473,7 @@ def test_le_hero_nomme_l_association_sur_une_installation_neuve(client, db):
 
     assert parametres.nom, "le nom par défaut est vide"
     # `escape` : l'apostrophe de « L'Improliante » sort en `&#x27;` dans le HTML.
-    assert titre.strip().startswith(escape(parametres.nom)), titre.strip()[:80]
+    assert strip_tags(titre).strip().startswith(escape(parametres.nom)), titre.strip()[:80]
 
 
 def test_un_nom_vide_ne_laisse_pas_de_saut_de_ligne_orphelin(client, db):
@@ -1477,7 +1487,8 @@ def test_un_nom_vide_ne_laisse_pas_de_saut_de_ligne_orphelin(client, db):
     html = client.get("/").content.decode()
     titre = re.search(r'<h1 class="hero__titre">(.*?)</h1>', html, re.S).group(1)
 
-    assert "<br />" not in titre, titre.strip()[:80]
+    assert "sr-only" not in titre, titre.strip()[:80]
+    assert titre.strip()
 
 
 def test_l_accroche_vide_ne_casse_pas_le_hero(client, db):
@@ -1776,3 +1787,160 @@ def test_le_site_reste_en_francais_avec_un_navigateur_anglais(client, db):
     assert "janvier 2099" in fiche
     erreurs = client.post("/contact/", {}, **anglais).content.decode()
     assert "Ce champ est obligatoire" in erreurs
+
+
+# --- VIT-3 : « grandes affiches » --------------------------------------------
+
+
+def _media_image(alt="Une affiche"):
+    from apps.medias.models import Media
+
+    return Media.objects.create(fichier="medias/essai.png", largeur=900, hauteur=1200, alt=alt)
+
+
+def test_l_accueil_ouvre_sur_la_prochaine_date_publique(client, db):
+    """Ni une date passée, ni une date réservée aux membres, ni la deuxième."""
+    _date_publique(dans_jours=-3, titre="DejaPassee")
+    _date_publique(dans_jours=1, titre="EntreNous", visibilite=Evenement.Visibilite.MEMBRES)
+    _date_publique(dans_jours=9, titre="LaSuivante")
+    prochaine = _date_publique(dans_jours=2, titre="LaProchaine")
+
+    reponse = client.get("/")
+    corps = reponse.content.decode()
+
+    assert reponse.context["prochaine"] == prochaine
+    assert "LaProchaine" in corps.split('class="ticket"')[1].split("</a>")[0]
+    assert [e.titre for e in reponse.context["dates_suivantes"]] == ["LaSuivante"]
+    assert "DejaPassee" not in corps
+    assert "EntreNous" not in corps
+
+
+def test_l_accueil_sans_date_ni_spectacle_reste_une_page(client, db):
+    corps = client.get("/").content.decode()
+    assert "seront bientôt annoncées" in corps
+    assert 'class="hero__image"' not in corps
+
+
+def test_l_accueil_ne_montre_pas_l_affiche_d_un_spectacle_non_publie(client, db):
+    """La grande affiche passe par `affiche_publique` : une date annoncée avant
+    l'œuvre ne doit rien montrer de celle-ci."""
+    spectacle = Spectacle.objects.create(titre="EncoreSecret", affiche=_media_image())
+    _date_publique(titre="Surprise", spectacle=spectacle)
+
+    reponse = client.get("/")
+
+    assert reponse.context["affiche"] is None
+    assert "essai.png" not in reponse.content.decode()
+    assert "EncoreSecret" not in reponse.content.decode()
+
+
+def test_l_accueil_ne_repete_pas_le_spectacle_montre_en_tete(client, db):
+    commun = {
+        "statut_moderation": Spectacle.StatutModeration.PUBLIE,
+        "statut_projet": Spectacle.StatutProjet.A_L_AFFICHE,
+    }
+    en_tete = Spectacle.objects.create(titre="EnGrand", affiche=_media_image(), **commun)
+    autre = Spectacle.objects.create(titre="LAutre", **commun)
+    _date_publique(titre="Soiree", spectacle=en_tete)
+
+    reponse = client.get("/")
+
+    assert reponse.context["affiche"] == en_tete.affiche
+    assert reponse.context["a_l_affiche"] == [autre]
+
+
+def test_l_agenda_ne_suit_pas_le_nombre_de_dates(client, db):
+    """La carte reprend l'affiche du spectacle : sans préchargement, une requête
+    de plus par date."""
+
+    def poser(debut, nombre):
+        for i in range(debut, debut + nombre):
+            spectacle = Spectacle.objects.create(
+                titre=f"S{i}",
+                affiche=_media_image(),
+                statut_moderation=Spectacle.StatutModeration.PUBLIE,
+            )
+            _date_publique(dans_jours=i + 1, titre=f"Date{i}", spectacle=spectacle)
+
+    poser(0, 2)
+    client.get("/agenda/")
+    deux = _requetes(client, "/agenda/")
+    poser(2, 6)
+    assert _requetes(client, "/agenda/") == deux
+
+
+def test_la_distribution_ne_montre_que_les_portraits_consentis(client, db):
+    """Un membre qui n'est pas visible sur le site garde son nom au générique,
+    sans portrait ni lien vers une page qui répondrait 404."""
+    visible = _membre("Visible", visible=True)
+    discret = _membre("Discret", visible=False)
+    for membre, fichier in ((visible, "oui.png"), (discret, "non.png")):
+        media = _media_image()
+        media.fichier = f"medias/{fichier}"
+        media.save()
+        membre.photo = media
+        membre.save()
+    spectacle = Spectacle.objects.create(
+        titre="Generique", statut_moderation=Spectacle.StatutModeration.PUBLIE
+    )
+    for membre in (visible, discret):
+        spectacle.distribution.create(membre=membre, role="jeu")
+    spectacle.distribution.create(nom_externe="Invitee Dehors", role="lumière")
+
+    corps = client.get(f"/spectacles/{spectacle.pk}/").content.decode()
+
+    assert "oui.png" in corps
+    assert visible.get_absolute_url() in corps
+    assert "non.png" not in corps
+    assert discret.get_absolute_url() not in corps
+    assert str(discret) in corps
+    assert "Invitee Dehors" in corps
+
+
+def test_les_couleurs_par_defaut_sont_nuit_bleue(client, db):
+    """La 5, et le choix du visiteur l'emporte toujours."""
+    assert 'data-theme="5"' in client.get("/").content.decode()
+    client.cookies["theme"] = "1"
+    assert 'data-theme="1"' in client.get("/").content.decode()
+
+
+def test_l_association_montre_chaque_membre_une_seule_fois(client, db):
+    """La vedette puis les autres : personne en double, personne d'oublié."""
+    attendus = {_membre(f"Membre{i:02}", visible=True).pk for i in range(10)}
+
+    reponse = client.get("/association/")
+
+    vedette = [m.pk for m in reponse.context["vedette"]]
+    autres = [m.pk for m in reponse.context["autres_membres"]]
+    assert autres
+    assert len(vedette + autres) == len(attendus)
+    assert set(vedette + autres) == attendus
+
+
+def test_la_fiche_d_un_spectacle_ne_repete_pas_ses_deux_premieres_dates(client, db):
+    spectacle = Spectacle.objects.create(
+        titre="Tournee", statut_moderation=Spectacle.StatutModeration.PUBLIE
+    )
+    dates = [
+        _date_publique(dans_jours=i + 1, titre=f"Etape{i}", spectacle=spectacle) for i in range(4)
+    ]
+
+    corps = client.get(f"/spectacles/{spectacle.pk}/").content.decode()
+
+    for date in dates:
+        assert corps.count(f'href="/agenda/{date.pk}/"') == 1
+
+
+def test_l_accueil_ne_montre_pas_deux_fois_la_meme_affiche(client, db):
+    spectacle = Spectacle.objects.create(
+        titre="EnTournee",
+        affiche=_media_image(),
+        statut_moderation=Spectacle.StatutModeration.PUBLIE,
+        statut_projet=Spectacle.StatutProjet.A_L_AFFICHE,
+    )
+    for i in range(3):
+        _date_publique(dans_jours=i + 1, titre="EnTournee", spectacle=spectacle)
+
+    corps = client.get("/").content.decode()
+
+    assert corps.split("<main")[1].count("<img") == 1

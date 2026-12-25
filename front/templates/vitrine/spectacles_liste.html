@@ -47,7 +47,7 @@
   {% endcomment %}
   {% if spectacles %}
     <h2 class="sr-only">{{ spectacles|length }} spectacle{{ spectacles|length|pluralize }}</h2>
-    <ul class="cartes">
+    <ul class="affiches affiches--grille">
       {% for spectacle in spectacles %}
         {% include "vitrine/_carte_spectacle.html" %}
       {% endfor %}
