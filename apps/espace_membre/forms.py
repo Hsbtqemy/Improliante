@@ -130,7 +130,7 @@ class PageArtisteForm(forms.ModelForm):
     vue qui, sur le geste « Publier », recopie l'un sur l'autre.
 
     Ce que ce formulaire ne couvre PAS, et qui part donc en ligne tout de suite :
-    le téléphone (qui n'est pas public) et les réseaux sociaux, gérés à part par
+    le téléphone réservé à l'association (qui n'est pas public) et les réseaux sociaux, gérés à part par
     `CoordonneesForm` et `LienReseauFormSet`. L'écran le dit à côté du geste.
 
     La photo crée un `Media` (alt obligatoire) traité par la vue via
@@ -171,6 +171,7 @@ class PageArtisteForm(forms.ModelForm):
     IMAGES = {"photo": "photo", "video_couverture": "couverture"}
 
     CHAMPS_PRESENTATION = ("role_public", "bio", "site_web")
+    CHAMPS_CONTACT = ("email_public", "telephone_public")
     CHAMPS_VIDEO = ("video_youtube", "video_titre", "video_texte")
 
     # Déclaré ICI plutôt que laissé à `ModelForm` : le champ du modèle fait onze
@@ -192,6 +193,8 @@ class PageArtisteForm(forms.ModelForm):
             "role_public",
             "bio",
             "site_web",
+            "email_public",
+            "telephone_public",
             "video_youtube",
             "video_titre",
             "video_texte",
@@ -245,6 +248,9 @@ class PageArtisteForm(forms.ModelForm):
     def champs_profil(self):
         """Champs de présentation, pour un rendu séparé des images et de la vidéo."""
         return [self[nom] for nom in self.CHAMPS_PRESENTATION]
+
+    def champs_contact(self):
+        return [self[nom] for nom in self.CHAMPS_CONTACT]
 
     def champs_video(self):
         return [self[nom] for nom in self.CHAMPS_VIDEO]

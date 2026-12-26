@@ -4906,6 +4906,17 @@ html.contraste.sombre .viz {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+.coordonnees__moyens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.linktree__lien span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .coordonnees address {
   font-style: normal;
   display: inline;

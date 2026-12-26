@@ -59,6 +59,17 @@
     </fieldset>
 
     <fieldset class="formulaire__images">
+      <legend>Contact affiché sur le site</legend>
+      <p class="champ__aide">
+        Pour qu'un programmateur ou un spectateur puisse vous joindre. Remplissez
+        seulement ce que vous acceptez de rendre visible à tous.
+      </p>
+      {% for field in form.champs_contact %}
+        {% include "_champ.html" with field=field %}
+      {% endfor %}
+    </fieldset>
+
+    <fieldset class="formulaire__images">
       <legend>Photo</legend>
       {% if brouillon.photo and brouillon.photo.a_une_image %}
         <figure class="apercu-image">
@@ -107,9 +118,9 @@
     </fieldset>
 
     <fieldset class="formulaire__images">
-      <legend>Mes coordonnées</legend>
+      <legend>Téléphone pour l'association</legend>
       <p class="champ__aide">
-        Le téléphone n'apparaît pas sur le site : il est enregistré tout de suite,
+        Ce numéro n'apparaît pas sur le site : il est enregistré tout de suite,
         sans passer par la publication.
       </p>
       {% for field in coordonnees %}
