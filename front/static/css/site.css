@@ -3624,7 +3624,14 @@ summary.lien-bouton::-webkit-details-marker {
   padding-bottom: 0;
 }
 .page-publique:has(.hero--fin) > :has(+ .site-pied) {
-  margin-bottom: 0;
+  /* Mord d'un pixel, comme l'en-tête : les deux aplats sont de même couleur. */
+  margin-bottom: -1px;
+}
+
+/* Des coordonnées se lisent et se recopient : le soulignement suffit à dire le
+   lien, l'accent les rendrait criardes à plusieurs. */
+.page-publique .coordonnees a {
+  color: inherit;
 }
 
 .plan {
@@ -4106,6 +4113,9 @@ html[data-theme="4"] {
 /* 5 — nuit bleue & or, accent rouge-corail · rail clair */
 html[data-theme="5"] {
   --ink: #101a33;
+  /* Bandeau et pied en bleu nuit, pas en rouge (26 décembre 2026). */
+  --champ: var(--ink);
+  --champ-ombre: var(--accent);
   --couleur-primaire: #cf3a3f;
   --couleur-primaire-vif: #e5484d;
   --couleur-primaire-clair: #fde5e5;
@@ -4451,7 +4461,7 @@ body::before {
   --pointe: #ffca3a;
 }
 .pastille--5 {
-  --teinte: #cf3a3f;
+  --teinte: #101a33;
   --pointe: #f2c14e;
 }
 .pastille--6 {

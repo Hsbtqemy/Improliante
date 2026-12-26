@@ -2019,10 +2019,11 @@ def test_chaque_pastille_montre_les_couleurs_de_sa_palette():
         encoding="utf-8"
     )
     racine = _jetons_du_theme(css, ":root")
-    # Deux palettes portent un autre fond en tête : l'encre et la crème.
+    # Trois palettes portent un autre fond en tête : l'encre (deux) et la crème.
     parties = {
         2: ("--ink", "--accent"),
         3: ("--surface-alt", "--couleur-primaire"),
+        5: ("--ink", "--accent"),
     }
     for numero in range(1, 19):
         jetons = racine | _jetons_du_theme(css, f'html[data-theme="{numero}"]')
