@@ -59,6 +59,9 @@ identifiant validé au serveur, façade qui ne demande rien au fournisseur, `f8c
   comprises
 - [x] Le nombre de requêtes de la fiche d'un artiste ne suit pas son nombre de dates :
   même compte à 3 participations et à 12
+- [x] Un artiste qui remplit un e-mail ou un téléphone public, puis publie, les voit sur
+  sa page et sur celle des spectacles qu'il porte ; l'e-mail de connexion et le téléphone
+  connu du bureau n'y apparaissent jamais, et retirer sa page retire aussi son contact
 - [ ] Les deux compositions d'entrée rendent une page soignée sans portrait et sans
   spectacle mis en avant : pas de rectangle vide, pas de photographie générique imposée
 - [ ] La couleur d'accent d'un artiste est validée côté serveur (`#RRGGBB` opaque) et le

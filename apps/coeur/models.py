@@ -69,6 +69,21 @@ class ContenuPublicArtiste(models.Model):
     )
     bio = models.TextField("biographie", blank=True)
     site_web = models.URLField("site web", blank=True)
+    # Distincts de `Membre.email` (identifiant de connexion) et de
+    # `Membre.telephone` (connu du seul bureau) : ces deux-là ne sortent jamais.
+    # Le choix de la personne EST la saisie : vide, rien ne s'affiche.
+    email_public = models.EmailField(
+        "e-mail public",
+        blank=True,
+        help_text="Affiché sur votre page et sur celle des spectacles que vous portez. "
+        "Vide, rien ne s'affiche.",
+    )
+    telephone_public = models.CharField(
+        "téléphone public",
+        max_length=32,
+        blank=True,
+        help_text="Affiché aux mêmes endroits. Vide, rien ne s'affiche.",
+    )
     photo = models.ForeignKey(
         "medias.Media",
         on_delete=models.SET_NULL,

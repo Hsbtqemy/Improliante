@@ -2029,3 +2029,54 @@ def test_chaque_pastille_montre_les_couleurs_de_sa_palette():
         pastille = _jetons_du_theme(css, f".pastille--{numero}")
         teinte, pointe = parties.get(numero, ("--couleur-primaire", "--accent"))
         assert pastille == {"--teinte": jetons[teinte], "--pointe": jetons[pointe]}, numero
+
+
+# --- Contact public d'un artiste (VIT-4) ------------------------------------
+
+
+def _porteuse(*, visible=True, **contact):
+    """Une artiste aux coordonnées PRIVÉES remplies, porteuse d'un spectacle."""
+    membre = _membre("Porteuse", visible=visible)
+    membre.email = "connexion@prive.example"
+    membre.telephone = "06 00 00 00 00"
+    for nom, valeur in contact.items():
+        setattr(membre, nom, valeur)
+    membre.save()
+    spectacle = Spectacle.objects.create(
+        titre="SpectaclePorte", statut_moderation=Spectacle.StatutModeration.PUBLIE
+    )
+    spectacle.porteurs.add(membre)
+    return membre, f"/spectacles/{spectacle.pk}/"
+
+
+def test_sans_contact_public_les_coordonnees_privees_ne_sortent_pas(client, db):
+    membre, page_spectacle = _porteuse()
+    for adresse in (membre.get_absolute_url(), page_spectacle):
+        corps = client.get(adresse).content.decode()
+        assert "connexion@prive.example" not in corps
+        assert "06 00 00 00 00" not in corps
+    assert 'id="titre-contact"' not in client.get(page_spectacle).content.decode()
+
+
+def test_le_contact_public_s_affiche_sur_la_page_et_le_spectacle(client, db):
+    membre, page_spectacle = _porteuse(
+        email_public="scene@public.example", telephone_public="07 11 22 33 44"
+    )
+    for adresse in (membre.get_absolute_url(), page_spectacle):
+        corps = client.get(adresse).content.decode()
+        assert 'href="mailto:scene@public.example"' in corps
+        assert 'href="tel:0711223344"' in corps
+        assert "connexion@prive.example" not in corps
+        assert "06 00 00 00 00" not in corps
+
+
+def test_un_seul_moyen_de_contact_suffit(client, db):
+    _, page_spectacle = _porteuse(telephone_public="07 11 22 33 44")
+    corps = client.get(page_spectacle).content.decode()
+    assert 'href="tel:0711223344"' in corps
+    assert "mailto:" not in corps
+
+
+def test_une_page_retiree_retire_le_contact_du_spectacle(client, db):
+    _, page_spectacle = _porteuse(visible=False, email_public="scene@public.example")
+    assert "scene@public.example" not in client.get(page_spectacle).content.decode()
