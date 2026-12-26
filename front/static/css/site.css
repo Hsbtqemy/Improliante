@@ -1634,8 +1634,9 @@ th.montant {
     grid-template-columns: repeat(3, 1fr);
   }
 }
-.galerie__item img {
+.galerie__image {
   width: 100%;
+  height: auto; /* sans elle, l'attribut height l'emporte et étire la photo */
   aspect-ratio: 4 / 3; /* réserve la place avant chargement → pas de saut de mise en page (CLS) */
   object-fit: cover;
   display: block;
