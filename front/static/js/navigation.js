@@ -10,7 +10,7 @@
 (function () {
   "use strict";
 
-  // Le rail tient à partir de 48rem ; les huit liens publics, sur une rangée, à
+  // Le rail tient à partir de 48rem ; les liens publics, sur une rangée, à
   // partir de 64rem seulement (mêmes seuils que site.css).
   var SEUILS = { "nav-espace": "47.999rem", "site-nav": "63.999rem" };
 

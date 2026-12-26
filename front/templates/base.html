@@ -57,10 +57,10 @@
           <ul class="site-nav">
             {% comment %}
               Dans l'espace connecté, le rail latéral porte déjà la navigation :
-              déployer en plus les six liens publics mettait deux navigations
+              déployer en plus les liens publics mettait deux navigations
               concurrentes à l'écran. Une seule porte suffit — le site public
               rouvre sa nav complète dès qu'on la franchit. En mobile, le tiroir
-              (`_nav_espace.html`, groupe « Le site ») garde les six liens.
+              (`_nav_espace.html`, groupe « Le site ») garde ces liens, Contact compris.
             {% endcomment %}
             {% if dans_espace_connecte %}
               <li><a href="{% url 'vitrine:accueil' %}">Voir le site</a></li>
@@ -80,9 +80,8 @@
               <li><a href="{% url 'vitrine:spectacles' %}">Spectacles</a></li>
               <li><a href="{% url 'vitrine:agenda' %}">Agenda</a></li>
               <li><a href="{% url 'vitrine:galerie' %}">Galerie</a></li>
-              <li><a href="{% url 'vitrine:contact' %}">Contact</a></li>
+              {# Contact vit dans le pied de page, présent partout : pas de doublon ici. #}
               {% if request.user.is_authenticated %}
-                <li><a href="{% url 'espace_membre:tableau_de_bord' %}">Mon espace</a></li>
                 <li>
                   <form
                     method="post"
@@ -93,12 +92,18 @@
                     <button type="submit">Déconnexion</button>
                   </form>
                 </li>
-              {% else %}
-                <li><a href="{% url 'espace_membre:connexion' %}">Connexion</a></li>
               {% endif %}
             {% endif %}
           </ul>
         </nav>
+        {% if not dans_espace_connecte %}
+          {# Hors du menu : au public, cette porte ne sert pas ; au membre, un geste suffit. #}
+          {% if request.user.is_authenticated %}
+            <a href="{% url 'espace_membre:tableau_de_bord' %}" class="site-compte" aria-label="Mon espace" title="Mon espace"><svg class="ico" aria-hidden="true"><use href="#ico-profil"></use></svg></a>
+          {% else %}
+            <a href="{% url 'espace_membre:connexion' %}" class="site-compte" aria-label="Connexion" title="Connexion"><svg class="ico" aria-hidden="true"><use href="#ico-profil"></use></svg></a>
+          {% endif %}
+        {% endif %}
       </div>
     </header>
 
@@ -133,6 +138,11 @@
               <li><a href="{% url 'vitrine:contact' %}">Contact</a></li>
               <li><a href="{% url 'vitrine:confidentialite' %}">Confidentialité</a></li>
               <li><a href="{% url 'vitrine:plan_du_site' %}">Plan du site</a></li>
+              {% if request.user.is_authenticated %}
+                <li><a href="{% url 'espace_membre:tableau_de_bord' %}">Mon espace</a></li>
+              {% else %}
+                <li><a href="{% url 'espace_membre:connexion' %}">Connexion</a></li>
+              {% endif %}
             </ul>
           </div>
         {% endif %}

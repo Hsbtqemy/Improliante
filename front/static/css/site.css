@@ -147,6 +147,7 @@ select:focus-visible,
   letter-spacing: -0.01em;
   color: #fff;
   text-decoration: none;
+  margin-right: auto; /* menu et icône se rangent ensemble, à droite */
 }
 .site-logo::after {
   content: "";
@@ -177,6 +178,24 @@ select:focus-visible,
   color: #fff;
   background: rgba(255, 255, 255, 0.1);
   text-decoration: none;
+}
+/* Connexion, ou « Mon espace » : une icône, hors du menu replié. */
+.site-compte {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-right: -0.625rem; /* le dessin, pas sa zone de toucher, s'aligne au bord */
+  border-radius: var(--rayon);
+  color: rgba(255, 255, 255, 0.82);
+}
+.site-compte:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+.site-compte .ico {
+  width: 1.5rem;
+  height: 1.5rem;
 }
 /* Burger de l'en-tête public : masqué sur desktop, affiché sous 64rem par
    navigation.js (sous 48rem dans l'espace connecté, où il ouvre le rail). */
@@ -210,6 +229,7 @@ select:focus-visible,
      tablette comprise : dépliés, les liens y prenaient trois rangées d'un en-tête
      collant. Sans script, pas de burger, donc des liens en ligne. */
   .site-burger:not([hidden]) ~ #site-nav {
+    order: 1; /* sous la rangée, icône comprise */
     flex-basis: 100%;
   }
   .site-burger:not([hidden]) ~ #site-nav .site-nav {
