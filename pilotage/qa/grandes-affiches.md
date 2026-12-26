@@ -30,5 +30,5 @@ affiches et de vrais portraits, que les essais n'avaient pas.
 
 ### Couleurs
 - [ ] « Nuit bleue » s'affiche à la première visite, dans une fenêtre privée
-- [ ] Une autre palette choisie en bas de page tient d'une page à l'autre
+- [ ] Une autre palette choisie dans « Couleurs », en bas de page, tient d'une page à l'autre
 - [ ] En mode sombre, l'affiche se détache encore du fond
