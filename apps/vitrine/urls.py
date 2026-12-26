@@ -30,5 +30,6 @@ urlpatterns = [
     path("contact/", views.contact, name="contact"),
     path("contact/merci/", views.contact_merci, name="contact_merci"),
     path("confidentialite/", views.confidentialite, name="confidentialite"),
+    path("plan-du-site/", views.plan_du_site, name="plan_du_site"),
     path("robots.txt", views.robots_txt, name="robots"),
 ]

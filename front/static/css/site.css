@@ -3607,6 +3607,26 @@ summary.lien-bouton::-webkit-details-marker {
   margin-bottom: 0;
 }
 
+.plan {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 2rem;
+  margin-top: 2.5rem;
+}
+.plan h2 {
+  margin-top: 0;
+}
+.plan ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.plan li a {
+  display: inline-block;
+  padding-block: 0.35rem;
+  overflow-wrap: anywhere;
+}
+
 /* Le pied reprend l'aplat de l'en-tête et finit en grand, comme le bas d'une
    affiche. Les liens héritent : la palette 3 change son texte en même temps
    que son fond. */
@@ -3627,22 +3647,27 @@ summary.lien-bouton::-webkit-details-marker {
 .page-publique .a11y__bouton {
   box-shadow: 0 0 0 2px #fff;
 }
-/* Le nom, puis l'invitation dessous et son bouton à droite. */
+/* Le nom à gauche, les liens à droite ; ils passent dessous quand la place
+   manque (petit écran au texte agrandi). */
 .site-pied__tete {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.75rem 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem 1rem;
   padding-bottom: clamp(1.5rem, 3vw, 2.25rem);
   border-bottom: 1px solid color-mix(in srgb, currentColor 45%, transparent);
 }
-.site-pied__tete > * {
+.site-pied__tete p {
   margin: 0;
 }
+.site-pied__tete > :first-child {
+  flex: 0 1 auto;
+  min-width: 0;
+}
 .site-pied__nom {
-  grid-column: 1 / -1;
   font-family: var(--police-titre);
-  font-size: min(clamp(2.5rem, 6vw, 4.5rem), 12.5vw); /* le texte maximal ne le fait pas déborder */
+  font-size: min(clamp(2.25rem, 6vw, 4.5rem), 9.5vw); /* le texte maximal ne le fait pas déborder */
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.025em;
@@ -3651,38 +3676,28 @@ summary.lien-bouton::-webkit-details-marker {
   content: ".";
   color: var(--accent);
 }
-.site-pied__appel {
-  font-size: clamp(1.05rem, 2vw, 1.35rem);
+.site-pied__tete .site-pied__sous {
+  max-width: 13rem;
+  margin-top: 0.6rem;
   line-height: 1.35;
-  text-wrap: balance;
 }
-.site-pied__voies {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.75rem 1.5rem;
-  font-weight: 700;
+.site-pied__liens {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
-.txt-max .site-pied__tete {
-  grid-template-columns: minmax(0, 1fr);
+.site-pied__liens a {
+  display: block;
+  padding-block: 0.4rem;
 }
-.txt-max .site-pied__voies {
-  justify-content: flex-start;
+.site-pied__liens li:first-child a {
+  padding-top: 0;
 }
-/* Grand écran : le bouton se centre sur les deux lignes de gauche. */
 @media (min-width: 48rem) {
-  html:not(.txt-max) .site-pied__nom {
-    grid-column: 1;
+  .site-pied__tete .site-pied__sous {
+    max-width: none;
+    font-size: 1.2rem;
   }
-  html:not(.txt-max) .site-pied__voies {
-    grid-area: 1 / 2 / span 2;
-  }
-}
-.page-publique .site-pied .lien-bouton {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--ink);
 }
 .page-publique .site-pied__bas {
   padding-top: 0.75rem;

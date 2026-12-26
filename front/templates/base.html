@@ -123,21 +123,17 @@
     <footer class="site-pied">
       <div class="conteneur">
         {% if not dans_espace_connecte %}
-          {% comment %}
-            Pas de rappel du menu : l'en-tête reste à l'écran pendant toute la
-            lecture. Et rien sur la page Contact, qui donne déjà ces adresses.
-          {% endcomment %}
+          {# Pas de rappel du menu : l'en-tête reste à l'écran pendant toute la lecture. #}
           <div class="site-pied__tete">
-            <p class="site-pied__nom">L'Improliante</p>
-            {% if request.resolver_match.view_name != "vitrine:contact" and request.resolver_match.view_name != "vitrine:contact_merci" %}
-              <p class="site-pied__appel">Une question, une date à proposer ?</p>
-              <p class="site-pied__voies">
-                {% if fonctions.telephone_public %}
-                  <a href="tel:{{ fonctions.telephone_public|cut:" " }}">{{ fonctions.telephone_public }}</a>
-                {% endif %}
-                <a class="lien-bouton" href="{% url 'vitrine:contact' %}">Nous écrire</a>
-              </p>
-            {% endif %}
+            <div>
+              <p class="site-pied__nom">L'Improliante</p>
+              <p class="site-pied__sous">Association de spectacle vivant</p>
+            </div>
+            <ul class="site-pied__liens">
+              <li><a href="{% url 'vitrine:contact' %}">Contact</a></li>
+              <li><a href="{% url 'vitrine:confidentialite' %}">Confidentialité</a></li>
+              <li><a href="{% url 'vitrine:plan_du_site' %}">Plan du site</a></li>
+            </ul>
           </div>
         {% endif %}
         <div class="site-pied__bas">
@@ -166,7 +162,9 @@
               <a href="?theme=18" title="orange sanguine/ciel" class="pastille pastille--18" aria-label="Couleurs 18 : orange sanguine/ciel"{% if theme_actif == '18' %} aria-current="true"{% endif %}></a>
             </div>
           </details>
-          <a href="{% url 'vitrine:confidentialite' %}">Confidentialité</a>
+          {% if dans_espace_connecte %}
+            <a href="{% url 'vitrine:confidentialite' %}">Confidentialité</a>
+          {% endif %}
         </div>
       </div>
     </footer>

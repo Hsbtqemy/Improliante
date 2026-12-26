@@ -35,6 +35,7 @@ class PagesFixesSitemap(Sitemap):
             "vitrine:galerie",
             "vitrine:association",
             "vitrine:contact",
+            "vitrine:plan_du_site",
         ]
 
     def location(self, item: str) -> str:

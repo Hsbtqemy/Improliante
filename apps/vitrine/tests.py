@@ -1954,24 +1954,30 @@ def _pied(client, adresse):
     return corps.split('<footer class="site-pied">')[1].split("</footer>")[0]
 
 
-def test_le_pied_invite_a_ecrire_sauf_sur_la_page_contact(client, db):
-    assert "Nous écrire" in _pied(client, "/")
-    assert "Nous écrire" not in _pied(client, "/contact/")
-    assert "Nous écrire" not in _pied(client, "/contact/merci/")
-
-
-def test_le_pied_ne_montre_que_le_telephone_public(client, db):
-    """L'adresse déclarée est souvent le domicile d'un membre."""
-    parametres = ParametresAssociation.load()
-    parametres.adresse = "12 rue du Domicile"
-    parametres.save()
-    assert "tel:" not in _pied(client, "/")
-
-    parametres.telephone_public = "04 00 00 00 00"
-    parametres.save()
+def test_le_pied_mene_au_contact_a_la_confidentialite_et_au_plan(client, db):
     pied = _pied(client, "/")
-    assert 'href="tel:0400000000"' in pied
-    assert "rue du Domicile" not in pied
+    for adresse in ("/contact/", "/confidentialite/", "/plan-du-site/"):
+        assert f'href="{adresse}"' in pied
+        assert client.get(adresse).status_code == 200
+
+
+def test_le_plan_du_site_ne_nomme_que_ce_qui_est_public(client, db):
+    commun = {"statut_moderation": Spectacle.StatutModeration.PUBLIE}
+    spectacle = Spectacle.objects.create(titre="PieceEnLigne", **commun)
+    Spectacle.objects.create(titre="PieceBrouillon")
+    date = _date_publique(titre="DateEnLigne")
+    _date_publique(titre="DateReservee", visibilite=Evenement.Visibilite.MEMBRES)
+    _date_publique(titre="DatePassee", dans_jours=-3)
+    visible = _membre("Visible", visible=True)
+    _membre("Discret", visible=False)
+
+    corps = client.get("/plan-du-site/").content.decode()
+
+    assert f'href="/spectacles/{spectacle.pk}/"' in corps
+    assert f'href="/agenda/{date.pk}/"' in corps
+    assert f'href="{visible.get_absolute_url()}"' in corps
+    for absent in ("PieceBrouillon", "DateReservee", "DatePassee", "Discret"):
+        assert absent not in corps
 
 
 def test_chaque_pastille_montre_les_couleurs_de_sa_palette():
