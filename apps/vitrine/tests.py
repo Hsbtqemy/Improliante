@@ -1944,3 +1944,54 @@ def test_l_accueil_ne_montre_pas_deux_fois_la_meme_affiche(client, db):
     corps = client.get("/").content.decode()
 
     assert corps.split("<main")[1].count("<img") == 1
+
+
+# --- VIT-3 : le pied de page --------------------------------------------------
+
+
+def _pied(client, adresse):
+    corps = client.get(adresse).content.decode()
+    return corps.split('<footer class="site-pied">')[1].split("</footer>")[0]
+
+
+def test_le_pied_invite_a_ecrire_sauf_sur_la_page_contact(client, db):
+    assert "Nous écrire" in _pied(client, "/")
+    assert "Nous écrire" not in _pied(client, "/contact/")
+    assert "Nous écrire" not in _pied(client, "/contact/merci/")
+
+
+def test_le_pied_ne_montre_que_le_telephone_public(client, db):
+    """L'adresse déclarée est souvent le domicile d'un membre."""
+    parametres = ParametresAssociation.load()
+    parametres.adresse = "12 rue du Domicile"
+    parametres.save()
+    assert "tel:" not in _pied(client, "/")
+
+    parametres.telephone_public = "04 00 00 00 00"
+    parametres.save()
+    pied = _pied(client, "/")
+    assert 'href="tel:0400000000"' in pied
+    assert "rue du Domicile" not in pied
+
+
+def test_chaque_pastille_montre_les_couleurs_de_sa_palette():
+    """Les teintes des pastilles sont recopiées des palettes : sans ce test, une
+    palette retouchée garderait son ancienne pastille."""
+    import pathlib
+
+    from django.conf import settings
+
+    css = (pathlib.Path(settings.BASE_DIR) / "front/static/css/site.css").read_text(
+        encoding="utf-8"
+    )
+    racine = _jetons_du_theme(css, ":root")
+    # Deux palettes portent un autre fond en tête : l'encre et la crème.
+    parties = {
+        2: ("--ink", "--accent"),
+        3: ("--surface-alt", "--couleur-primaire"),
+    }
+    for numero in range(1, 19):
+        jetons = racine | _jetons_du_theme(css, f'html[data-theme="{numero}"]')
+        pastille = _jetons_du_theme(css, f".pastille--{numero}")
+        teinte, pointe = parties.get(numero, ("--couleur-primaire", "--accent"))
+        assert pastille == {"--teinte": jetons[teinte], "--pointe": jetons[pointe]}, numero

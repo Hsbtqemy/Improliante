@@ -1284,8 +1284,11 @@ th.montant {
 .site-pied a {
   color: #fff;
 }
-.site-pied__liens {
-  margin-top: 0.35rem;
+.site-pied__bas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 2rem;
 }
 
 /* Utilitaire visuellement masqué mais lu par les lecteurs d'écran */
@@ -3604,6 +3607,83 @@ summary.lien-bouton::-webkit-details-marker {
   margin-bottom: 0;
 }
 
+/* Le pied reprend l'aplat de l'en-tête et finit en grand, comme le bas d'une
+   affiche. Les liens héritent : la palette 3 change son texte en même temps
+   que son fond. */
+.page-publique .site-pied {
+  padding-block: clamp(2.5rem, 6vw, 4.5rem) 1.25rem;
+  background: var(--champ);
+  border-top: 0;
+  color: var(--champ-texte);
+}
+.page-publique .site-pied a:not(.lien-bouton, .pastille) {
+  color: inherit;
+}
+.page-publique .site-pied a:focus-visible,
+.page-publique .site-pied summary:focus-visible {
+  outline-color: currentColor;
+}
+/* Même couleur que le pied : sans filet, le bouton s'y fondait. */
+.page-publique .a11y__bouton {
+  box-shadow: 0 0 0 2px #fff;
+}
+.site-pied__contact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+}
+.txt-max .site-pied__contact {
+  flex-wrap: wrap;
+}
+.site-pied__contact > * {
+  margin: 0;
+}
+.site-pied__appel {
+  font-family: var(--police-titre);
+  font-size: clamp(1.3rem, 3vw, 2.25rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.site-pied__voies {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem 1.5rem;
+  font-weight: 700;
+}
+.page-publique .site-pied .lien-bouton {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+/* Le nom va d'un bord à l'autre : sa taille suit la largeur du pied (`cqi`), pas
+   la police du visiteur, sans quoi le texte maximal le ferait déborder. Sans
+   ajustement optique, le rapport entre taille et largeur reste constant. */
+.site-pied__nom {
+  container-type: inline-size;
+  margin: clamp(1.75rem, 5vw, 3.5rem) 0 clamp(1rem, 3vw, 2rem);
+}
+.site-pied__nom span {
+  display: block;
+  margin-left: -0.03em;
+  font-family: var(--police-titre);
+  font-size: 19.2cqi;
+  font-optical-sizing: none;
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+}
+.site-pied__nom span::after {
+  content: ".";
+  color: var(--accent);
+}
+
 .ticket {
   display: flex;
   flex-wrap: wrap; /* au texte maximal, le lieu passe sous le jour */
@@ -4148,6 +4228,9 @@ html[data-theme="3"] .site-pied {
   border-top-color: #7a1730;
   color: rgba(255, 255, 255, 0.85);
 }
+html[data-theme="3"] .page-publique .site-pied {
+  color: #fff;
+}
 /* =========================================================================
    MODE SOMBRE × PALETTE
    `html.sombre` (plus haut) et `html[data-theme=N]` pèsent la même
@@ -4254,43 +4337,116 @@ body::before {
 
 /* Choix des couleurs — dans le pied de page, replié. Les dix-huit palettes sont offertes
    au visiteur : c'est un réglage de confort (décision du 12 septembre 2026). */
+/* Le choix s'ouvre PAR-DESSUS le pied, vers le haut : la rangée ne bouge pas. */
 .theme-switch {
-  width: fit-content;
-  max-width: min(19rem, 100%);
-  margin-top: 1rem;
-  background: #18131c;
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: var(--rayon);
-  font-size: 0.875rem;
+  position: relative;
 }
 .theme-switch summary {
-  padding: 0.75rem 0.9rem; /* zone tactile ~44px */
+  padding-block: 0.75rem; /* zone tactile ~44px */
   cursor: pointer;
-  font-weight: 700;
 }
 .theme-switch__choix {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 0.3rem;
-  padding: 0 0.7rem 0.7rem;
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap; /* six par rang, moins quand le texte est agrandi */
+  gap: 0.6rem;
+  width: max-content;
+  max-width: min(calc(6 * 2.25rem + 5 * 0.6rem + 2rem + 2px), calc(100vw - 2 * var(--espace)));
+  padding: 1rem;
+  background: #18131c;
+  border: 1px solid rgba(255, 255, 255, 0.35);
 }
-.theme-switch a {
-  color: #fff;
-  text-align: center;
-  text-decoration: none;
-  padding: 0.35rem 0.5rem;
-  border-radius: 0.3rem;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+/* Chaque choix montre ses deux couleurs ; son nom est en infobulle et lu par
+   les lecteurs d'écran. Un test tient ces teintes égales à celles des palettes. */
+.pastille {
+  width: 2.25rem;
+  aspect-ratio: 1;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--teinte) 50%, var(--pointe) 50%);
+  forced-color-adjust: none;
 }
-.theme-switch a:hover {
-  background: rgba(255, 255, 255, 0.12);
+.pastille:hover {
+  border-color: #fff;
 }
-.theme-switch a[aria-current="true"] {
-  background: var(--accent);
-  color: var(--ink);
-  border-color: var(--accent);
-  font-weight: 700;
+.pastille[aria-current="true"] {
+  border-color: #18131c;
+  box-shadow: 0 0 0 3px #fff;
+}
+.pastille--1 {
+  --teinte: #a01f3c;
+  --pointe: #ffb703;
+}
+.pastille--2 {
+  --teinte: #2a1220;
+  --pointe: #ffb703;
+}
+.pastille--3 {
+  --teinte: #f6f1ea;
+  --pointe: #a01f3c;
+}
+.pastille--4 {
+  --teinte: #c02555;
+  --pointe: #ffca3a;
+}
+.pastille--5 {
+  --teinte: #cf3a3f;
+  --pointe: #f2c14e;
+}
+.pastille--6 {
+  --teinte: #d0293c;
+  --pointe: #ffd166;
+}
+.pastille--7 {
+  --teinte: #a8501e;
+  --pointe: #e9c46a;
+}
+.pastille--8 {
+  --teinte: #0e6d78;
+  --pointe: #e2a03f;
+}
+.pastille--9 {
+  --teinte: #3f3d9e;
+  --pointe: #f2c14e;
+}
+.pastille--10 {
+  --teinte: #5a6620;
+  --pointe: #e0a12c;
+}
+.pastille--11 {
+  --teinte: #a8442a;
+  --pointe: #e9b44c;
+}
+.pastille--12 {
+  --teinte: #3a353d;
+  --pointe: #e06a55;
+}
+.pastille--13 {
+  --teinte: #dc1392;
+  --pointe: #28fefe;
+}
+.pastille--14 {
+  --teinte: #9215fb;
+  --pointe: #abfe23;
+}
+.pastille--15 {
+  --teinte: #0d14fa;
+  --pointe: #fed621;
+}
+.pastille--16 {
+  --teinte: #e7142b;
+  --pointe: #27fef5;
+}
+.pastille--17 {
+  --teinte: #0e873f;
+  --pointe: #fee322;
+}
+.pastille--18 {
+  --teinte: #c3520d;
+  --pointe: #2fbbfd;
 }
 @media print {
   .theme-switch {
