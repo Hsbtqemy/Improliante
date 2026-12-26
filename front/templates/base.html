@@ -127,18 +127,18 @@
             Pas de rappel du menu : l'en-tête reste à l'écran pendant toute la
             lecture. Et rien sur la page Contact, qui donne déjà ces adresses.
           {% endcomment %}
-          {% if request.resolver_match.view_name != "vitrine:contact" and request.resolver_match.view_name != "vitrine:contact_merci" %}
-            <div class="site-pied__contact">
+          <div class="site-pied__tete">
+            <p class="site-pied__nom">L'Improliante</p>
+            {% if request.resolver_match.view_name != "vitrine:contact" and request.resolver_match.view_name != "vitrine:contact_merci" %}
               <p class="site-pied__appel">Une question, une date à proposer ?</p>
               <p class="site-pied__voies">
-                <a class="lien-bouton" href="{% url 'vitrine:contact' %}">Nous écrire</a>
                 {% if fonctions.telephone_public %}
                   <a href="tel:{{ fonctions.telephone_public|cut:" " }}">{{ fonctions.telephone_public }}</a>
                 {% endif %}
+                <a class="lien-bouton" href="{% url 'vitrine:contact' %}">Nous écrire</a>
               </p>
-            </div>
-          {% endif %}
-          <p class="site-pied__nom"><span>L'Improliante</span></p>
+            {% endif %}
+          </div>
         {% endif %}
         <div class="site-pied__bas">
           {# Dans le pied, jamais flottant : il cachait la case de consentement de Contact. Offert au visiteur, retenu dans un cookie par le script ci-dessous. #}

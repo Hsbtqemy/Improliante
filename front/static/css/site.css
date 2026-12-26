@@ -3627,61 +3627,65 @@ summary.lien-bouton::-webkit-details-marker {
 .page-publique .a11y__bouton {
   box-shadow: 0 0 0 2px #fff;
 }
-.site-pied__contact {
-  display: flex;
+/* Le nom, puis l'invitation dessous et son bouton à droite. */
+.site-pied__tete {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem 1.5rem;
+  gap: 0.75rem 1.5rem;
+  padding-bottom: clamp(1.5rem, 3vw, 2.25rem);
+  border-bottom: 1px solid color-mix(in srgb, currentColor 45%, transparent);
 }
-.txt-max .site-pied__contact {
-  flex-wrap: wrap;
-}
-.site-pied__contact > * {
+.site-pied__tete > * {
   margin: 0;
 }
-.site-pied__appel {
+.site-pied__nom {
+  grid-column: 1 / -1;
   font-family: var(--police-titre);
-  font-size: clamp(1.3rem, 3vw, 2.25rem);
+  font-size: min(clamp(2.5rem, 6vw, 4.5rem), 12.5vw); /* le texte maximal ne le fait pas déborder */
   font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  line-height: 1;
+  letter-spacing: -0.025em;
+}
+.site-pied__nom::after {
+  content: ".";
+  color: var(--accent);
+}
+.site-pied__appel {
+  font-size: clamp(1.05rem, 2vw, 1.35rem);
+  line-height: 1.35;
   text-wrap: balance;
 }
 .site-pied__voies {
   display: flex;
-  flex: none;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 1rem 1.5rem;
+  gap: 0.75rem 1.5rem;
   font-weight: 700;
+}
+.txt-max .site-pied__tete {
+  grid-template-columns: minmax(0, 1fr);
+}
+.txt-max .site-pied__voies {
+  justify-content: flex-start;
+}
+/* Grand écran : le bouton se centre sur les deux lignes de gauche. */
+@media (min-width: 48rem) {
+  html:not(.txt-max) .site-pied__nom {
+    grid-column: 1;
+  }
+  html:not(.txt-max) .site-pied__voies {
+    grid-area: 1 / 2 / span 2;
+  }
 }
 .page-publique .site-pied .lien-bouton {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--ink);
 }
-/* Le nom va d'un bord à l'autre : sa taille suit la largeur du pied (`cqi`), pas
-   la police du visiteur, sans quoi le texte maximal le ferait déborder. Sans
-   ajustement optique, le rapport entre taille et largeur reste constant. */
-.site-pied__nom {
-  container-type: inline-size;
-  margin: clamp(1.75rem, 5vw, 3.5rem) 0 clamp(1rem, 3vw, 2rem);
-}
-.site-pied__nom span {
-  display: block;
-  margin-left: -0.03em;
-  font-family: var(--police-titre);
-  font-size: 19.2cqi;
-  font-optical-sizing: none;
-  font-weight: 800;
-  line-height: 0.95;
-  letter-spacing: -0.05em;
-  white-space: nowrap;
-}
-.site-pied__nom span::after {
-  content: ".";
-  color: var(--accent);
+.page-publique .site-pied__bas {
+  padding-top: 0.75rem;
 }
 
 .ticket {
@@ -4342,8 +4346,27 @@ body::before {
   position: relative;
 }
 .theme-switch summary {
+  display: flex; /* retire aussi le triangle du navigateur */
+  align-items: center;
+  gap: 0.5rem;
   padding-block: 0.75rem; /* zone tactile ~44px */
+  color: #fff;
   cursor: pointer;
+  text-decoration: underline;
+}
+.page-publique .theme-switch summary {
+  color: inherit;
+}
+.theme-switch summary::-webkit-details-marker {
+  display: none;
+}
+.theme-switch summary::before {
+  content: "";
+  width: 1.1rem;
+  aspect-ratio: 1;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--ink) 50%, var(--accent) 50%);
 }
 .theme-switch__choix {
   position: absolute;
