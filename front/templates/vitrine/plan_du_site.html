@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Plan du site — L'Improliante{% endblock %}
+
+{% block contenu %}
+  <header class="page-tete"><h1>Plan du site</h1></header>
+
+  <div class="plan">
+    <section aria-labelledby="plan-pages">
+      <h2 id="plan-pages">Pages</h2>
+      <ul>
+        <li><a href="{% url 'vitrine:accueil' %}">Accueil</a></li>
+        <li><a href="{% url 'vitrine:association' %}">L'association</a></li>
+        <li><a href="{% url 'vitrine:spectacles' %}">Spectacles</a></li>
+        <li><a href="{% url 'vitrine:agenda' %}">Agenda</a></li>
+        <li><a href="{% url 'vitrine:galerie' %}">Galerie</a></li>
+        <li><a href="{% url 'vitrine:contact' %}">Contact</a></li>
+        <li><a href="{% url 'vitrine:confidentialite' %}">Politique de confidentialité</a></li>
+        <li><a href="{% url 'espace_membre:connexion' %}">Connexion des membres</a></li>
+      </ul>
+    </section>
+    {% if spectacles %}
+      <section aria-labelledby="plan-spectacles">
+        <h2 id="plan-spectacles">Spectacles</h2>
+        <ul>
+          {% for spectacle in spectacles %}
+            <li><a href="{% url 'vitrine:spectacle' spectacle.pk %}">{{ spectacle.titre }}</a></li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+    {% if dates %}
+      <section aria-labelledby="plan-dates">
+        <h2 id="plan-dates">Prochaines dates</h2>
+        <ul>
+          {% for date in dates %}
+            <li><a href="{% url 'vitrine:evenement' date.pk %}">{{ date.date_debut|date:"j F" }}, {{ date.titre }}</a></li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+    {% if membres %}
+      <section aria-labelledby="plan-membres">
+        <h2 id="plan-membres">Membres</h2>
+        <ul>
+          {% for membre in membres %}
+            <li><a href="{{ membre.get_absolute_url }}">{{ membre }}</a></li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}

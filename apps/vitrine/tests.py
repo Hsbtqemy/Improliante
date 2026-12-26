@@ -1589,7 +1589,7 @@ def test_l_entete_public_garde_sa_navigation(client, db):
     la navigation complète reste en place."""
     entete = client.get("/").content.decode().split("<header", 1)[1].split("</header>", 1)[0]
 
-    for lien in ("Accueil", "L'association", "Spectacles", "Agenda", "Galerie", "Contact"):
+    for lien in ("Accueil", "L'association", "Spectacles", "Agenda", "Galerie"):
         assert lien in entete, lien
     assert "Voir le site" not in entete
 
@@ -1944,3 +1944,88 @@ def test_l_accueil_ne_montre_pas_deux_fois_la_meme_affiche(client, db):
     corps = client.get("/").content.decode()
 
     assert corps.split("<main")[1].count("<img") == 1
+
+
+# --- VIT-3 : le pied de page --------------------------------------------------
+
+
+def _pied(client, adresse):
+    corps = client.get(adresse).content.decode()
+    return corps.split('<footer class="site-pied">')[1].split("</footer>")[0]
+
+
+def test_le_pied_mene_au_contact_a_la_confidentialite_et_au_plan(client, db):
+    pied = _pied(client, "/")
+    for adresse in ("/contact/", "/confidentialite/", "/plan-du-site/"):
+        assert f'href="{adresse}"' in pied
+        assert client.get(adresse).status_code == 200
+
+
+def test_contact_et_connexion_sont_au_pied_et_plus_dans_le_menu(client, db):
+    corps = client.get("/").content.decode()
+    menu = corps.split('<nav id="site-nav"')[1].split("</nav>")[0]
+    pied = _pied(client, "/")
+    assert 'href="/agenda/"' in menu
+    for adresse in ("/contact/", "/connexion/"):
+        assert f'href="{adresse}"' not in menu
+        assert f'href="{adresse}"' in pied
+
+
+def test_l_icone_de_compte_se_nomme_et_suit_la_connexion(client, db):
+    """Une icône seule n'a de nom que son `aria-label`."""
+
+    def icone():
+        corps = client.get("/").content.decode()
+        return (
+            corps.split('class="site-compte"')[0][-60:] + corps.split('class="site-compte"')[1][:60]
+        )
+
+    assert "/connexion/" in icone()
+    assert 'aria-label="Connexion"' in icone()
+
+    client.force_login(_membre("Alix", visible=True).user)
+    assert "/espace/" in icone()
+    assert 'aria-label="Mon espace"' in icone()
+    assert ">Mon espace</a>" in _pied(client, "/")
+
+
+def test_le_plan_du_site_ne_nomme_que_ce_qui_est_public(client, db):
+    commun = {"statut_moderation": Spectacle.StatutModeration.PUBLIE}
+    spectacle = Spectacle.objects.create(titre="PieceEnLigne", **commun)
+    Spectacle.objects.create(titre="PieceBrouillon")
+    date = _date_publique(titre="DateEnLigne")
+    _date_publique(titre="DateReservee", visibilite=Evenement.Visibilite.MEMBRES)
+    _date_publique(titre="DatePassee", dans_jours=-3)
+    visible = _membre("Visible", visible=True)
+    _membre("Discret", visible=False)
+
+    corps = client.get("/plan-du-site/").content.decode()
+
+    assert f'href="/spectacles/{spectacle.pk}/"' in corps
+    assert f'href="/agenda/{date.pk}/"' in corps
+    assert f'href="{visible.get_absolute_url()}"' in corps
+    for absent in ("PieceBrouillon", "DateReservee", "DatePassee", "Discret"):
+        assert absent not in corps
+
+
+def test_chaque_pastille_montre_les_couleurs_de_sa_palette():
+    """Les teintes des pastilles sont recopiées des palettes : sans ce test, une
+    palette retouchée garderait son ancienne pastille."""
+    import pathlib
+
+    from django.conf import settings
+
+    css = (pathlib.Path(settings.BASE_DIR) / "front/static/css/site.css").read_text(
+        encoding="utf-8"
+    )
+    racine = _jetons_du_theme(css, ":root")
+    # Deux palettes portent un autre fond en tête : l'encre et la crème.
+    parties = {
+        2: ("--ink", "--accent"),
+        3: ("--surface-alt", "--couleur-primaire"),
+    }
+    for numero in range(1, 19):
+        jetons = racine | _jetons_du_theme(css, f'html[data-theme="{numero}"]')
+        pastille = _jetons_du_theme(css, f".pastille--{numero}")
+        teinte, pointe = parties.get(numero, ("--couleur-primaire", "--accent"))
+        assert pastille == {"--teinte": jetons[teinte], "--pointe": jetons[pointe]}, numero

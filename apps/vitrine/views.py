@@ -497,6 +497,22 @@ def confidentialite(request):
     return render(request, "vitrine/confidentialite.html")
 
 
+def plan_du_site(request):
+    """Toutes les pages publiques, en clair. Les listes suivent les mêmes filtres
+    que les pages qu'elles annoncent : rien de non publié ne s'y nomme."""
+    return render(
+        request,
+        "vitrine/plan_du_site.html",
+        {
+            "spectacles": Spectacle.objects.filter(statut_moderation=_PUBLIE).order_by("titre"),
+            "dates": _evenements_a_venir(),
+            "membres": Membre.objects.filter(visible_sur_site=True)
+            .select_related("user")
+            .order_by("nom", "prenom"),
+        },
+    )
+
+
 def robots_txt(request):
     """robots.txt : ouvre le public, écarte les espaces privés, pointe le sitemap."""
     lignes = [
