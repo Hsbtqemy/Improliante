@@ -25,7 +25,9 @@ request.
 - [x] À 320 px, texte maximal et espacement compris, aucune des 14 pages mesurées ne déborde
 - [x] L'accordéon des membres « À la une » est conservé, survol compris
 - [x] Aucune page ne montre deux fois le même membre, la même date ou la même affiche ; seul l'agenda répète l'affiche d'un spectacle joué plusieurs fois
-- [x] Pied de page : le nom et l'invitation à gauche, le bouton à droite, les liens sous un filet ; mêmes bords à 320, 390, 820 et 1280 px, sans rappel du menu
+- [x] Pied de page : le nom à gauche, Contact, Confidentialité et Plan du site à droite, « Couleurs » sous un filet ; aucun débordement à 320 px, texte maximal
+- [x] Page `/plan-du-site/` : ne nomme que ce qui est public, un test le tient
+- [ ] Page « Mentions légales », à créer avec les informations de l'association avant la mise en ligne
 - [x] Les pastilles de « Couleurs » portent les teintes de leur palette : un test le tient
 - [ ] Passe `qa/grandes-affiches.md` jouée sur un vrai téléphone et un ordinateur
 
