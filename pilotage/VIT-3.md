@@ -26,6 +26,7 @@ request.
 - [x] L'accordéon des membres « À la une » est conservé, survol compris
 - [x] Aucune page ne montre deux fois le même membre, la même date ou la même affiche ; seul l'agenda répète l'affiche d'un spectacle joué plusieurs fois
 - [x] Pied de page : le nom à gauche, Contact, Confidentialité et Plan du site à droite, « Couleurs » sous un filet ; aucun débordement à 320 px, texte maximal
+- [x] Menu public réduit à cinq liens : Contact et Connexion sont au pied, une icône à droite de l'en-tête ouvre la connexion (« Mon espace » une fois connecté)
 - [x] Page `/plan-du-site/` : ne nomme que ce qui est public, un test le tient
 - [ ] Page « Mentions légales », à créer avec les informations de l'association avant la mise en ligne
 - [x] Les pastilles de « Couleurs » portent les teintes de leur palette : un test le tient
