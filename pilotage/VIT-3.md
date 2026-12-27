@@ -29,7 +29,8 @@ request.
 - [x] Pied de page : le nom à gauche, Contact, Confidentialité et Plan du site à droite, « Couleurs » sous un filet ; aucun débordement à 320 px, texte maximal
 - [x] Menu public réduit à cinq liens : Contact et Connexion sont au pied, une icône à droite de l'en-tête ouvre la connexion (« Mon espace » une fois connecté)
 - [x] Page `/plan-du-site/` : ne nomme que ce qui est public, un test le tient
-- [ ] Page « Mentions légales », à créer avec les informations de l'association avant la mise en ligne
+- [x] Page `/mentions-legales/`, liée au pied et réglable dans Réglages → Page Contact ; une mention vide s'y lit « À compléter », un test le tient
+- [ ] Avant la mise en ligne, `/mentions-legales/` n'affiche plus aucun « À compléter » : e-mail, téléphone, responsable de publication et hébergeur saisis
 - [x] Les pastilles de « Couleurs » portent les teintes de leur palette : un test le tient
 - [ ] Passe `qa/grandes-affiches.md` jouée sur un vrai téléphone et un ordinateur
 
