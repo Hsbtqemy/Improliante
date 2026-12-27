@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Mentions légales — L'Improliante{% endblock %}
+
+{% block contenu %}
+  <header class="page-tete"><h1>Mentions légales</h1></header>
+
+  <h2>Éditeur du site</h2>
+  <p>
+    Ce site est édité par {{ association.nom|default:"L'Improliante" }}, association régie
+    par la loi du 1er juillet 1901.
+  </p>
+  <ul class="coordonnees">
+    <li>
+      <span class="coordonnees__label">Siège social</span>
+      <address>{% firstof association.siege_public "À compléter" %}</address>
+    </li>
+    <li>
+      <span class="coordonnees__label">E-mail</span>
+      {% if association.email_public %}
+        <a href="mailto:{{ association.email_public }}">{{ association.email_public }}</a>
+      {% else %}
+        <span>À compléter</span>
+      {% endif %}
+    </li>
+    <li>
+      <span class="coordonnees__label">Téléphone</span>
+      {% if association.telephone_public %}
+        <a href="tel:{{ association.telephone_public|cut:" " }}">{{ association.telephone_public }}</a>
+      {% else %}
+        <span>À compléter</span>
+      {% endif %}
+    </li>
+    {% if association.numero_rna %}
+      <li><span class="coordonnees__label">N° RNA</span> <span>{{ association.numero_rna }}</span></li>
+    {% endif %}
+    {% if association.numero_siret %}
+      <li><span class="coordonnees__label">SIRET</span> <span>{{ association.numero_siret }}</span></li>
+    {% endif %}
+  </ul>
+
+  <h2>Responsable de la publication</h2>
+  <p>{% firstof association.responsable_publication "À compléter" %}</p>
+
+  <h2>Hébergement</h2>
+  <p>{{ association.hebergeur|default:"À compléter"|linebreaksbr }}</p>
+
+  <h2>Textes et images</h2>
+  <p>
+    Les textes, photographies, affiches et vidéos présentés sur ce site appartiennent à
+    leurs auteurs. Pour les reproduire, demandez d'abord leur accord ou celui de
+    l'association.
+  </p>
+
+  <h2>Données personnelles</h2>
+  <p>
+    L'usage de vos données et vos droits sont décrits dans la
+    <a href="{% url 'vitrine:confidentialite' %}">politique de confidentialité</a>.
+  </p>
+
+  <h2>Signaler un contenu</h2>
+  <p>
+    Pour signaler une erreur ou demander le retrait d'un contenu, écrivez-nous depuis la
+    page <a href="{% url 'vitrine:contact' %}">Contact</a>.
+  </p>
+{% endblock %}

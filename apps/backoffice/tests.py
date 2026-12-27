@@ -2977,6 +2977,8 @@ def test_le_bureau_ajoute_un_interlocuteur_public(client, db):
         {
             "email_public": "bonjour@improliante.test",
             "telephone_public": "",
+            "responsable_publication": "Camille Roux, présidence",
+            "hebergeur": "Hébergeur Exemple",
             "contacts_publics-TOTAL_FORMS": "1",
             "contacts_publics-INITIAL_FORMS": "0",
             "contacts_publics-MIN_NUM_FORMS": "0",
@@ -2990,7 +2992,10 @@ def test_le_bureau_ajoute_un_interlocuteur_public(client, db):
     )
 
     assert reponse.status_code == 302
-    assert ParametresAssociation.load().email_public == "bonjour@improliante.test"
+    parametres = ParametresAssociation.load()
+    assert parametres.email_public == "bonjour@improliante.test"
+    assert parametres.responsable_publication == "Camille Roux, présidence"
+    assert parametres.hebergeur == "Hébergeur Exemple"
     contact = ContactPublic.objects.get()
     assert (contact.role, contact.nom) == ("Réservations", "Camille Roux")
 

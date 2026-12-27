@@ -341,11 +341,19 @@ class SignataireParDefautForm(forms.ModelForm):
 
 
 class ContactPubliqueForm(forms.ModelForm):
-    """Coordonnées publiées sur la page Contact, à côté du formulaire."""
+    """Coordonnées publiées sur la page Contact et dans les mentions légales."""
 
     class Meta:
         model = ParametresAssociation
-        fields = ["email_public", "telephone_public", "afficher_adresse_postale"]
+        fields = [
+            "email_public",
+            "telephone_public",
+            "afficher_adresse_postale",
+            "siege_public",
+            "responsable_publication",
+            "hebergeur",
+        ]
+        widgets = {"hebergeur": forms.Textarea(attrs={"rows": 3})}
 
 
 # Interlocuteurs publics, édités sur l'écran « Page Contact » : les paramètres

@@ -450,6 +450,27 @@ class ParametresAssociation(models.Model):
         "membre : elle reste privée tant que cette case n'est pas cochée.",
     )
 
+    # Mentions légales du site. Le siège y est saisi à part de l'adresse déclarée
+    # ci-dessus : l'écrire ici, c'est le publier, sans passer par la case.
+    siege_public = models.CharField(
+        "siège affiché",
+        max_length=255,
+        blank=True,
+        default="Chez Poitiers jeunes, 49 rue de la Cathédrale, 86000 Poitiers",
+        help_text="Tel qu'écrit dans les statuts. Publié sur la page Mentions légales.",
+    )
+    responsable_publication = models.CharField(
+        "responsable de publication",
+        max_length=200,
+        blank=True,
+        help_text="Prénom, nom et fonction. Dans une association, c'est la présidence.",
+    )
+    hebergeur = models.TextField(
+        "hébergeur du site",
+        blank=True,
+        help_text="Nom, adresse et téléphone de l'entreprise qui héberge le site.",
+    )
+
     numero_rna = models.CharField("n° RNA", max_length=20, blank=True)
     numero_siret = models.CharField("SIRET", max_length=20, blank=True)
 

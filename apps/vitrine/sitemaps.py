@@ -35,6 +35,7 @@ class PagesFixesSitemap(Sitemap):
             "vitrine:galerie",
             "vitrine:association",
             "vitrine:contact",
+            "vitrine:mentions_legales",
             "vitrine:plan_du_site",
         ]
 

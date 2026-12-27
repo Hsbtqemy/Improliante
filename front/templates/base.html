@@ -136,6 +136,7 @@
             </div>
             <ul class="site-pied__liens">
               <li><a href="{% url 'vitrine:contact' %}">Contact</a></li>
+              <li><a href="{% url 'vitrine:mentions_legales' %}">Mentions légales</a></li>
               <li><a href="{% url 'vitrine:confidentialite' %}">Confidentialité</a></li>
               <li><a href="{% url 'vitrine:plan_du_site' %}">Plan du site</a></li>
               {% if request.user.is_authenticated %}

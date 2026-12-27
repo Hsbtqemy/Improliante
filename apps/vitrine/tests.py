@@ -1954,11 +1954,44 @@ def _pied(client, adresse):
     return corps.split('<footer class="site-pied">')[1].split("</footer>")[0]
 
 
-def test_le_pied_mene_au_contact_a_la_confidentialite_et_au_plan(client, db):
+def test_le_pied_mene_au_contact_aux_pages_legales_et_au_plan(client, db):
     pied = _pied(client, "/")
-    for adresse in ("/contact/", "/confidentialite/", "/plan-du-site/"):
+    for adresse in ("/contact/", "/mentions-legales/", "/confidentialite/", "/plan-du-site/"):
         assert f'href="{adresse}"' in pied
         assert client.get(adresse).status_code == 200
+
+
+def test_les_mentions_legales_marquent_ce_qui_manque(client, db):
+    """Un oubli doit se voir : quatre mentions exigées sont vides au départ
+    (e-mail, téléphone, responsable, hébergeur), le siège vient des statuts."""
+    corps = client.get("/mentions-legales/").content.decode()
+
+    assert "49 rue de la Cathédrale, 86000 Poitiers" in corps
+    assert corps.count("À compléter") == 4
+
+
+def test_les_mentions_legales_suivent_les_reglages(client, db):
+    parametres = ParametresAssociation.load()
+    parametres.adresse = "12 rue des Lilas"  # déclarée, case non cochée : privée
+    parametres.siege_public = "3 place du Marché, 86000 Poitiers"
+    parametres.email_public = "bonjour@improliante.test"
+    parametres.telephone_public = "01 23 45 67 89"
+    parametres.responsable_publication = "Camille Roux, présidence"
+    parametres.hebergeur = "Hébergeur Exemple\n1 rue du Serveur"
+    parametres.save()
+
+    corps = client.get("/mentions-legales/").content.decode()
+
+    for attendu in (
+        "3 place du Marché",
+        "bonjour@improliante.test",
+        'href="tel:0123456789"',
+        "Camille Roux, présidence",
+        "Hébergeur Exemple<br>1 rue du Serveur",
+    ):
+        assert attendu in corps
+    assert "À compléter" not in corps
+    assert "12 rue des Lilas" not in corps
 
 
 def test_contact_et_connexion_sont_au_pied_et_plus_dans_le_menu(client, db):
