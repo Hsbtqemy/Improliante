@@ -18,7 +18,7 @@ request.
 
 - [x] Arrêter la direction visuelle parmi les trois — **grandes affiches**, choisie le 25 décembre 2026
 - [x] Couleurs servies à l'arrivée : la palette 5, « nuit bleue » ; les dix-huit restent offertes
-- [x] Dans la palette 5, le bandeau et le pied sont bleu nuit ; le rouge ne reste que sur les boutons, les dates et les liens
+- [x] Dans la palette 5, le haut des pages est rouge corail et le pied bleu nuit ; les pages d'artiste gardent un haut bleu nuit
 
 ### Grandes affiches
 - [x] L'accueil ouvre sur la prochaine date publique et son affiche, sans les répéter plus bas
@@ -70,10 +70,14 @@ request.
 
 ## Contexte
 
+**Décision du 27 décembre 2026 — le rouge revient en haut.** Seul le cumul d'un haut et
+d'un pied rouges gênait : le pied reste bleu nuit, le bandeau de la palette 5 redevient
+rouge corail, et les pages d'artiste s'en distinguent à nouveau. Remplace la décision du 26.
+
 **Décision du 26 décembre 2026 — moins de rouge.** Le bandeau et le pied rouge corail
 de la palette 5 passent au bleu nuit, choix fait sur captures. Écarté : ne changer que
 le pied. Contrepartie acceptée : les pages d'artiste ne se distinguent plus par la
-couleur. Pour revenir en arrière, retirer `--champ` et `--champ-ombre` de la palette 5.
+couleur.
 
 **Décision du 25 décembre 2026.** Trois directions comparées en maquette : grandes
 affiches, programme de saison, la troupe d'abord. Retenue : grandes affiches. Un
