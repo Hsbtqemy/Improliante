@@ -502,6 +502,13 @@ def confidentialite(request):
     return render(request, "vitrine/confidentialite.html")
 
 
+def mentions_legales(request):
+    """Mentions légales (LCEN, art. 1-1), tirées des réglages du bureau."""
+    return render(
+        request, "vitrine/mentions_legales.html", {"association": ParametresAssociation.load()}
+    )
+
+
 def plan_du_site(request):
     """Toutes les pages publiques, en clair. Les listes suivent les mêmes filtres
     que les pages qu'elles annoncent : rien de non publié ne s'y nomme."""
