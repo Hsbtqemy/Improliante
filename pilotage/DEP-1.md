@@ -12,7 +12,7 @@ sur le VPS de Hugo, site fermé par un mot de passe commun. Rien n'est encore la
 ## Reste
 
 ### Version provisoire
-- [ ] `improliante.univ-enragee.fr` pointe vers le VPS, et `installer.sh` y va jusqu'à « Le site répond »
+- [ ] `improliante.univ-enragee.fr` pointe vers le VPS, et `installer.sh` y va jusqu'à « Installation terminée »
 - [ ] Sans le mot de passe commun, `https://improliante.univ-enragee.fr/` rend 401 ; avec, l'accueil
 - [ ] Avant de retirer `/etc/nginx/improliante-acces.conf` : mentions légales et page Confidentialité complètes
 
