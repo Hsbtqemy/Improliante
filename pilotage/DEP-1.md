@@ -14,6 +14,8 @@ sur le VPS de Hugo, site fermé par un mot de passe commun. Rien n'est encore la
 ### Version provisoire
 - [ ] `improliante.univ-enragee.fr` pointe vers le VPS, et `installer.sh` y va jusqu'à « Installation terminée »
 - [ ] Sans le mot de passe commun, `https://improliante.univ-enragee.fr/` rend 401 ; avec, l'accueil
+- [ ] Les autres sites du VPS répondent comme avant l'installation, et Nginx et PostgreSQL n'ont pas redémarré — machine partagée, une dizaine de sites
+- [ ] `/srv/asso/backups` contient l'archive de la nuit, et une copie part hors du serveur (`RCLONE_REMOTE`)
 - [ ] Avant de retirer `/etc/nginx/improliante-acces.conf` : mentions légales et page Confidentialité complètes
 
 ### Serveur
