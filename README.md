@@ -38,7 +38,8 @@ apps/           apps métier, une par domaine
   └── backoffice/     3e face bureau (modération, facturation, GED, budget)
 front/          templates & assets (front, espace membre, back-office, PDF)
 docs/           cahier des charges + état d'implémentation
-deploiement/    installer.sh (première installation), deploy.sh, webhook_receiver.py, *.service, nginx-*.conf, backup.sh
+deploiement/    installer.sh (première installation), deploy.sh, webhook_receiver.py, *.service, nginx-*.conf, backup.sh,
+                cron-asso, logrotate-asso
 ```
 
 ## Démarrage (développement)

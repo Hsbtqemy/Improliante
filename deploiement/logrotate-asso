@@ -1,0 +1,12 @@
+# /etc/logrotate.d/asso — posé par installer.sh.
+# Ces journaux portent des adresses IP : quatre semaines, pas davantage.
+# `copytruncate` : Gunicorn et le récepteur gardent leur fichier ouvert.
+/srv/asso/logs/*.log {
+    su deploy www-data
+    weekly
+    rotate 4
+    missingok
+    notifempty
+    compress
+    copytruncate
+}
