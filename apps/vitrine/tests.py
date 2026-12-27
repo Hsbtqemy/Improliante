@@ -1996,11 +1996,10 @@ def test_les_mentions_legales_suivent_les_reglages(client, db):
 
 
 def test_la_confidentialite_marque_ce_qui_manque(client, db):
-    """Restent à fixer : durées du journal et des sauvegardes, plus l'hébergeur, qui
-    vient des réglages."""
+    """Seul l'hébergeur reste à saisir ; il vient des réglages."""
     corps = client.get("/confidentialite/").content.decode()
     assert "Modèle à compléter" not in corps
-    assert corps.count("À compléter") == 3
+    assert corps.count("À compléter") == 1
 
     assert "un an après l'envoi" in corps
     assert "trois ans après la fin de votre adhésion" in corps
@@ -2013,7 +2012,7 @@ def test_la_confidentialite_marque_ce_qui_manque(client, db):
     corps = client.get("/confidentialite/").content.decode()
     assert "Hébergeur Exemple" in corps
     assert 'href="mailto:bonjour@improliante.test"' in corps
-    assert corps.count("À compléter") == 2
+    assert "À compléter" not in corps
 
 
 def test_la_confidentialite_ne_decrit_que_les_fonctions_actives(client, db, settings):
