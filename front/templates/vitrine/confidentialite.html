@@ -2,40 +2,192 @@
 
 {% block title %}Politique de confidentialité — L'Improliante{% endblock %}
 
+{% comment %}
+  Cette page décrit ce que le code fait. Un champ ajouté à un formulaire public,
+  un cookie ou un service extérieur de plus se déclare ici dans le même commit.
+  « À compléter » marque ce que l'association n'a pas encore fixé.
+{% endcomment %}
 {% block contenu %}
-  <header class="page-tete"><h1>Politique de confidentialité</h1></header>
-  <p><em>Modèle à compléter et à valider par l'association.</em></p>
+  <header class="page-tete">
+    <h1>Politique de confidentialité</h1>
+    <p class="page-tete__sous">Mise à jour le 27 décembre 2026</p>
+  </header>
 
-  <h2>Responsable du traitement</h2>
-  <p>
-    L'association L'Improliante. Pour toute question, utilisez la page
-    <a href="{% url 'vitrine:contact' %}">Contact</a>.
-  </p>
+  <div class="lecture">
+    <p>
+      Cette page dit quelles données personnelles le site enregistre, à quoi elles servent,
+      qui les voit et comment les faire corriger ou supprimer. Le site n'affiche pas de
+      publicité, ne mesure pas son audience et ne vend aucune donnée.
+    </p>
 
-  <h2>Données collectées</h2>
-  <p>
-    Via le formulaire de contact : votre nom, votre adresse e-mail et le contenu
-    de votre message.
-  </p>
+    <h2>Qui est responsable de vos données</h2>
+    <p>
+      {{ association.nom|default:"L'Improliante" }}, association régie par la loi du
+      1er juillet 1901. Siège : {% firstof association.siege_public "À compléter" %}.
+    </p>
+    <p>
+      Pour toute question sur vos données, écrivez-nous depuis la page
+      <a href="{% url 'vitrine:contact' %}">Contact</a>{% if association.email_public %}
+      ou à <a href="mailto:{{ association.email_public }}">{{ association.email_public }}</a>{% endif %}.
+    </p>
 
-  <h2>Finalité</h2>
-  <p>Répondre aux demandes envoyées via le formulaire de contact.</p>
+    <h2>Si vous nous écrivez</h2>
+    <p>
+      Le formulaire de contact enregistre votre nom, votre adresse e-mail, le sujet, votre
+      message, votre accord et la date de l'envoi. Le sujet est facultatif ; sans le reste,
+      nous ne pouvons pas vous répondre.
+    </p>
+    <ul>
+      <li><strong>Pourquoi :</strong> répondre à votre demande, avec votre consentement.</li>
+      <li><strong>Qui les voit :</strong> le bureau de l'association.</li>
+      <li><strong>Combien de temps :</strong> À compléter.</li>
+    </ul>
 
-  <h2>Durée de conservation</h2>
-  <p>
-    Les messages sont conservés le temps nécessaire au traitement de la demande,
-    puis supprimés ou anonymisés.
-  </p>
+    <h2>Si vous réservez une place</h2>
+    <p>
+      La réservation enregistre votre nom, votre adresse e-mail, le nombre de places et la
+      date de la demande. Le nom, l'e-mail et le nombre de places sont nécessaires pour
+      réserver. Aucun paiement ne passe par le site.
+    </p>
+    <ul>
+      <li>
+        <strong>Pourquoi :</strong> tenir la liste des places et vous prévenir en cas de
+        changement, avec votre consentement.
+      </li>
+      <li>
+        <strong>Qui les voit :</strong> le bureau, et toute personne à qui vous donnez le lien
+        de votre réservation.
+      </li>
+      <li>
+        <strong>Combien de temps :</strong> 90 jours après la date de l'événement, même si vous
+        avez annulé.
+      </li>
+    </ul>
 
-  <h2>Vos droits</h2>
-  <p>
-    Vous disposez d'un droit d'accès, de rectification et de suppression de vos
-    données. Pour l'exercer, contactez l'association.
-  </p>
+    <h2>Si vous êtes membre</h2>
+    <p>
+      L'association enregistre votre nom, votre adresse e-mail, votre téléphone, votre date
+      d'adhésion et vos cotisations. Votre compte garde votre identifiant, votre mot de passe
+      sous une forme illisible et la date de votre dernière connexion. S'y ajoutent vos
+      spectacles, vos dates et les documents que vous déposez.
+    </p>
+    <ul>
+      <li>
+        <strong>Pourquoi :</strong> gérer votre adhésion et vous donner accès à l'espace membre,
+        en application des statuts auxquels vous avez adhéré.
+      </li>
+      <li>
+        <strong>Qui les voit :</strong> vous et le bureau. Un document rangé dans un espace
+        partagé est visible des personnes qui ont accès à cet espace.
+      </li>
+      <li><strong>Combien de temps :</strong> À compléter.</li>
+    </ul>
+    <p>
+      Votre page publique est à part : le portrait, la biographie, les liens et les coordonnées
+      que vous y publiez sont visibles de tous. Vous pouvez les modifier ou retirer la page
+      depuis votre espace. L'e-mail et le téléphone connus du bureau n'y apparaissent pas.
+    </p>
+    {% if fonctions.module_assemblees %}
+      <p>
+        Pour les assemblées, le site enregistre aussi les convocations, les présences, les
+        pouvoirs et les comptes rendus. Ils sont conservés au moins cinq ans.
+      </p>
+    {% endif %}
 
-  <h2>Consentement</h2>
-  <p>
-    L'envoi du formulaire vaut consentement au traitement de vos données pour la
-    finalité ci-dessus ; ce consentement est horodaté.
-  </p>
+    <h2>Si votre nom figure sur une page de spectacle</h2>
+    <p>
+      Les distributions et les légendes de photos peuvent citer des artistes et des
+      partenaires, membres ou non. L'association a un intérêt légitime à créditer celles et
+      ceux qui font ses spectacles. Vous pouvez demander à tout moment la correction ou le
+      retrait de votre nom ou de votre image.
+    </p>
+
+    <h2>Si nous vous adressons un devis ou une facture</h2>
+    <p>
+      Nous enregistrons votre nom ou celui de votre structure, son adresse, un e-mail, un
+      téléphone et, s'il y a lieu, un numéro SIRET et de TVA. Le bureau s'en sert pour établir
+      les devis et les factures et tenir les comptes. Les factures sont conservées dix ans,
+      comme les autres pièces comptables.
+    </p>
+    {% if fonctions.module_recus %}
+      <h2>Si vous recevez un reçu fiscal</h2>
+      <p>
+        Le reçu porte votre nom, votre adresse, le montant et la date du versement. La loi
+        impose d'en garder un double pendant six ans.
+      </p>
+    {% endif %}
+
+    <h2>La sécurité du site</h2>
+    <p>
+      Pour limiter les envois abusifs, chaque formulaire public compte les envois venant d'une
+      même connexion. Le site ne garde pour cela qu'une empreinte de votre adresse IP, pas
+      l'adresse elle-même. Le compteur sert pendant une heure, puis il est effacé au fil des
+      envois suivants, au plus tôt le lendemain. « Mot de passe oublié » garde de la même façon
+      une empreinte de l'adresse e-mail saisie.
+    </p>
+    <p>
+      Le serveur tient aussi un journal des visites : adresse IP, page demandée, date et
+      navigateur. Il sert à repérer les pannes et les attaques, ce qui relève de l'intérêt
+      légitime de l'association. Durée de conservation du journal : À compléter.
+    </p>
+
+    <h2>Hébergement et sauvegardes</h2>
+    <p>
+      Les données sont enregistrées chez l'hébergeur du site, qui les conserve pour le compte
+      de l'association :
+    </p>
+    <p>{{ association.hebergeur|default:"À compléter"|linebreaksbr }}</p>
+    <p>
+      Des copies de sauvegarde permettent de rétablir le site après une panne. Une donnée
+      supprimée peut y rester jusqu'au remplacement de la copie. Durée de conservation des
+      sauvegardes : À compléter.
+    </p>
+
+    <h2>Cookies</h2>
+    <p>
+      Le site dépose uniquement des cookies qui servent à son fonctionnement ou qui retiennent
+      un réglage que vous avez choisi. Ils ne demandent pas de consentement, et vous pouvez les
+      effacer depuis votre navigateur.
+    </p>
+    <ul>
+      <li><strong>sessionid</strong> : vous garde connecté à l'espace membre, deux semaines.</li>
+      <li><strong>csrftoken</strong> : protège les formulaires contre les envois frauduleux, un an.</li>
+      <li>
+        <strong>messages</strong> : affiche une confirmation après une action, puis s'efface.
+      </li>
+      <li><strong>a11y</strong> : retient vos réglages de confort de lecture, un an.</li>
+      <li><strong>theme</strong> : retient les couleurs choisies en bas de page, un an.</li>
+      <li><strong>agenda_vue</strong> : retient l'affichage de l'agenda, liste ou calendrier, un an.</li>
+    </ul>
+
+    <h2>Contenus venus d'autres sites</h2>
+    <p>
+      Certaines pages d'artistes proposent une vidéo YouTube ou des messages Bluesky. Rien
+      n'est demandé à ces services tant que vous n'avez pas cliqué. Si vous cliquez, ils
+      reçoivent votre adresse IP et appliquent leurs propres règles, et vos données peuvent
+      être traitées hors de l'Union européenne.
+    </p>
+    {% if instagram_actif %}
+      <p>
+        La page d'accueil affiche les dernières photos de notre compte Instagram. Votre
+        navigateur les charge directement chez Instagram, qui reçoit alors votre adresse IP.
+      </p>
+    {% endif %}
+
+    <h2>Vos droits</h2>
+    <p>
+      Vous pouvez demander à consulter vos données, à en recevoir une copie, à les faire
+      corriger ou supprimer, à en limiter l'usage ou à vous y opposer. Quand l'usage repose sur
+      votre consentement, vous pouvez le retirer à tout moment. Certaines pièces, comme les
+      factures, doivent être gardées jusqu'au terme prévu par la loi.
+    </p>
+    <p>
+      Écrivez-nous depuis la page <a href="{% url 'vitrine:contact' %}">Contact</a> ou par
+      courrier au siège de l'association. Nous répondons dans un délai d'un mois.
+    </p>
+    <p>
+      Si la réponse ne vous convient pas, vous pouvez adresser une réclamation à la
+      <a href="https://www.cnil.fr/">CNIL</a>, l'autorité française de protection des données.
+    </p>
+  </div>
 {% endblock %}

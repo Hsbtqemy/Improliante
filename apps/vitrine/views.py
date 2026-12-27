@@ -498,8 +498,15 @@ def contact_merci(request):
 
 
 def confidentialite(request):
-    """Politique de confidentialité (RGPD)."""
-    return render(request, "vitrine/confidentialite.html")
+    """Politique de confidentialité (RGPD). Instagram n'y est cité que s'il est branché."""
+    return render(
+        request,
+        "vitrine/confidentialite.html",
+        {
+            "association": ParametresAssociation.load(),
+            "instagram_actif": bool(settings.INSTAGRAM_TOKEN),
+        },
+    )
 
 
 def mentions_legales(request):

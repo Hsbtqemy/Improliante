@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import datetime, timedelta
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -1992,6 +1993,68 @@ def test_les_mentions_legales_suivent_les_reglages(client, db):
         assert attendu in corps
     assert "À compléter" not in corps
     assert "12 rue des Lilas" not in corps
+
+
+def test_la_confidentialite_marque_ce_qui_manque(client, db):
+    """Restent à fixer : durées des messages, des fiches de membres, du journal et
+    des sauvegardes, plus l'hébergeur, qui vient des réglages."""
+    corps = client.get("/confidentialite/").content.decode()
+    assert "Modèle à compléter" not in corps
+    assert corps.count("À compléter") == 5
+
+    parametres = ParametresAssociation.load()
+    parametres.hebergeur = "Hébergeur Exemple"
+    parametres.email_public = "bonjour@improliante.test"
+    parametres.save()
+
+    corps = client.get("/confidentialite/").content.decode()
+    assert "Hébergeur Exemple" in corps
+    assert 'href="mailto:bonjour@improliante.test"' in corps
+    assert corps.count("À compléter") == 4
+
+
+def test_la_confidentialite_ne_decrit_que_les_fonctions_actives(client, db, settings):
+    settings.INSTAGRAM_TOKEN = ""
+    corps = client.get("/confidentialite/").content.decode()
+    for absent in ("Instagram", "reçu fiscal", "assemblées"):
+        assert absent not in corps
+
+    settings.INSTAGRAM_TOKEN = "jeton"
+    parametres = ParametresAssociation.load()
+    parametres.module_recus = parametres.module_assemblees = True
+    parametres.save()
+    corps = client.get("/confidentialite/").content.decode()
+    for present in ("Instagram", "reçu fiscal", "assemblées"):
+        assert present in corps
+
+
+def test_la_confidentialite_suit_la_duree_de_purge_des_reservations(client, db):
+    from apps.agenda.management.commands.purger_inscriptions import JOURS_PAR_DEFAUT
+
+    corps = client.get("/confidentialite/").content.decode()
+    assert f"{JOURS_PAR_DEFAUT} jours après la date de l'événement" in corps
+
+
+def test_la_confidentialite_nomme_chaque_cookie(client, db, settings):
+    """Tout cookie écrit par le code ou par Django a sa ligne sur la page."""
+    racine = Path(settings.BASE_DIR)
+    noms = {settings.SESSION_COOKIE_NAME, settings.CSRF_COOKIE_NAME, "messages"}
+    sources = [
+        *racine.glob("apps/**/*.py"),
+        *racine.glob("front/static/**/*.js"),
+        *racine.glob("front/templates/**/*.html"),
+    ]
+    for source in sources:
+        noms.update(
+            re.findall(
+                r"""(?:set_cookie\(|document\.cookie\s*=)\s*["'](\w+)""", source.read_text("utf-8")
+            )
+        )
+    assert {"a11y", "theme", "agenda_vue"} <= noms
+
+    corps = client.get("/confidentialite/").content.decode()
+    for nom in noms:
+        assert f"<strong>{nom}</strong>" in corps
 
 
 def test_contact_et_connexion_sont_au_pied_et_plus_dans_le_menu(client, db):
