@@ -43,7 +43,9 @@ constats sur trente sont clos.
 - [x] **PUB-01**, la borne du message : le champ de contact a une longueur maximale, réglable. L'audit le relevait comme « pas de longueur métier explicite »
 - [ ] **PUB-01**, la jauge : une réservation successive peut encore saturer un événement. Un plafond par adresse a été écrit puis RETIRÉ — deux tests le refusaient, et le dépôt avait tranché en toutes lettres : « bloquer par e-mail donnerait une fausse sécurité (on en change en une seconde) tout en gênant un cas légitime ». La limite de débit rend la saturation lente, pas impossible. La réponse que l'audit suggère est une confirmation de réservation qui EXPIRE si elle n'est pas confirmée — elle demande un envoi de courriel qui fonctionne, donc DEP-1, et c'est un arbitrage de produit avant d'être une tâche
 - [x] Le formulaire de « mot de passe oublié » ne permet plus de noyer la boîte d'un membre : il se borne DEUX fois, par origine et par adresse visée, et l'ordre compte — l'origine sort sans toucher au compteur de l'adresse, sinon un attaquant depuis une origine bloquée épuiserait la part de sa victime. Refuser ne change rien à ce que la page affiche, donc n'ouvre pas l'énumération des comptes
-- [ ] PUB-02 est **différé** (12 septembre) : la page de confidentialité reste un modèle à compléter, et reste servie publiquement en l'état
+- [x] PUB-02, le texte : `/confidentialite/` décrit les données, cookies et services tiers du code ; un cookie ajouté sans sa ligne fait échouer un test
+- [ ] PUB-02, les durées : avant la mise en ligne, `/confidentialite/` n'affiche plus aucun « À compléter » — messages de contact, fiches de membres, journal du serveur, sauvegardes, hébergeur
+- [ ] PUB-02, l'exécution : `purger_inscriptions --pour-de-vrai` tourne chaque jour sur le serveur (DEP-1), et une purge équivalente existe pour les messages de contact — sans elles, la page annonce des suppressions que personne ne fait
 - [ ] FRONT-03 est **écarté** (12 septembre) : le sélecteur de 18 palettes est offert au visiteur, pas oublié. Ce qu'il coûte est reporté sur FRONT-08 ci-dessous — le contraste se vérifie sur les 18
 - [x] FRONT-07 : un membre qui a oublié son mot de passe le réinitialise depuis le site, cas du lien expiré compris — y compris celui qui n'en a jamais défini, que le défaut de Django laissait sans réponse
 - [ ] Le parcours est éprouvé avec un VRAI serveur d'envoi : le courriel part, arrive, et son lien s'ouvre en `https` depuis une messagerie — le backend console prouve le parcours, pas la remise (DEP-1)
@@ -112,6 +114,7 @@ JavaScript reproduit désormais ce calcul à l'identique. Deux tests fixent la c
 
 **Douze décisions du 12 septembre.** Quatre constats se ferment sans une ligne de code —
 SEC-04, FRONT-03, ARCH-02, PUB-02 — et ce n'est pas la même chose que quatre oublis.
+(PUB-02 a été repris le 27 décembre.)
 Les deux premiers sont en mémoire de travail, parce qu'une relecture à froid les
 reprendrait pour des défauts : le bureau indivisible (`is_staff` ouvre tout le
 back-office, c'est voulu) et le sélecteur de palettes offert au visiteur.
