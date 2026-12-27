@@ -4113,14 +4113,17 @@ html[data-theme="4"] {
 /* 5 — nuit bleue & or, accent rouge-corail · rail clair */
 html[data-theme="5"] {
   --ink: #101a33;
-  /* Bandeau et pied en bleu nuit, pas en rouge (26 décembre 2026). */
-  --champ: var(--ink);
-  --champ-ombre: var(--accent);
   --couleur-primaire: #cf3a3f;
   --couleur-primaire-vif: #e5484d;
   --couleur-primaire-clair: #fde5e5;
   --couleur-lien: #b83338;
   --accent: #f2c14e;
+}
+/* Rouge en haut, bleu nuit en bas : les deux en rouge, c'était trop
+   (27 décembre 2026). */
+html[data-theme="5"] .page-publique .site-pied {
+  background: var(--ink);
+  color: #fff;
 }
 
 /* 6 — charbon & corail + jaune doux · rail clair */
@@ -4461,7 +4464,7 @@ body::before {
   --pointe: #ffca3a;
 }
 .pastille--5 {
-  --teinte: #101a33;
+  --teinte: #cf3a3f;
   --pointe: #f2c14e;
 }
 .pastille--6 {
