@@ -37,6 +37,8 @@ RestartSec=5
 # fois, avec un « sudo: effective uid is not 0 » au fond d'un journal.
 # Le périmètre reste étroit : la règle sudoers n'autorise que le redémarrage
 # de ce service-là, pour l'utilisateur deploy.
+# deploy.sh vit dans ce service : le plafond couvre aussi pip et les migrations.
+MemoryMax=600M
 PrivateTmp=true
 ProtectSystem=full
 ProtectHome=true

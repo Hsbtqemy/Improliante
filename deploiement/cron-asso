@@ -1,0 +1,6 @@
+# /etc/cron.d/asso — posé par installer.sh. Sauvegarde locale chaque nuit, 14 jours.
+#
+# Sans RCLONE_REMOTE, l'archive reste SUR LE SERVEUR et backup.sh le signale par
+# un code 1 : elle protège d'une fausse manœuvre, pas de la perte de la machine.
+SHELL=/bin/bash
+30 3 * * * deploy set -a; . /srv/asso/app.env; PGHOST=localhost PGPASSWORD="$DB_PASSWORD" /srv/asso/backup.sh >>/srv/asso/logs/backup.log 2>&1

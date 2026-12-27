@@ -25,7 +25,7 @@ WorkingDirectory=/srv/asso/app
 # DEBUG=False, etc.) — dans un fichier protégé, jamais dans Git.
 EnvironmentFile=/srv/asso/app.env
 
-# Gunicorn : 3 workers (ajuster selon les vCPU : règle de départ ~ 2×CPU+1).
+# Gunicorn : 2 workers, assez pour une petite association sur une machine partagée.
 # L'umask est INDISPENSABLE : sans lui, Gunicorn crée le socket avec l'umask
 # de systemd (022), donc en 0755. Se connecter à un socket Unix exige le droit
 # d'ÉCRITURE, que le groupe n'a pas en 0755 — Nginx tourne en www-data et se
@@ -38,7 +38,7 @@ EnvironmentFile=/srv/asso/app.env
 # donc échouer le démarrage du service — un mode de panne plus brutal encore
 # que le 502 qu'on cherche à éviter.
 ExecStart=/srv/asso/venv/bin/gunicorn \
-    --workers 3 \
+    --workers 2 \
     --umask 0o007 \
     --bind unix:/srv/asso/run/gunicorn.sock \
     --access-logfile /srv/asso/logs/gunicorn-access.log \
@@ -48,6 +48,11 @@ ExecStart=/srv/asso/venv/bin/gunicorn \
 ExecReload=/bin/kill -s HUP $MAINPID
 Restart=on-failure
 RestartSec=5
+
+# Plafond mémoire : la machine héberge d'autres sites. Au-delà de MemoryHigh, le
+# noyau ralentit le service ; au-delà de MemoryMax, il l'arrête et systemd relance.
+MemoryHigh=450M
+MemoryMax=600M
 
 # Durcissement
 NoNewPrivileges=true

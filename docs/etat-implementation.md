@@ -451,8 +451,8 @@ pouvoirs). `coeur.Signataire` (référentiel de signataires habilités/délégat
 ## Reste à faire
 
 - **Déploiement VPS** : Nginx + Gunicorn (systemd) + PostgreSQL + Certbot +
-  webhook GitHub. Installer les libs natives de WeasyPrint (`libpango`, `libcairo`,
-  `libgdk-pixbuf`, `libffi`). Fichiers prêts dans `deploiement/`.
+  webhook GitHub. `deploiement/installer.sh` fait la première installation (mode
+  d'emploi en tête du fichier) et ferme le site par un mot de passe commun.
 - Pistes v2/v3 (hors périmètre sans demande, cf. cahier §15) : relances
   automatiques, interfaces sur mesure (explorateur de fichiers, éditeur de
   facture), newsletter, billetterie, gestion des bénévoles.
