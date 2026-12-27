@@ -1954,11 +1954,44 @@ def _pied(client, adresse):
     return corps.split('<footer class="site-pied">')[1].split("</footer>")[0]
 
 
-def test_le_pied_mene_au_contact_a_la_confidentialite_et_au_plan(client, db):
+def test_le_pied_mene_au_contact_aux_pages_legales_et_au_plan(client, db):
     pied = _pied(client, "/")
-    for adresse in ("/contact/", "/confidentialite/", "/plan-du-site/"):
+    for adresse in ("/contact/", "/mentions-legales/", "/confidentialite/", "/plan-du-site/"):
         assert f'href="{adresse}"' in pied
         assert client.get(adresse).status_code == 200
+
+
+def test_les_mentions_legales_marquent_ce_qui_manque(client, db):
+    """Un oubli doit se voir : quatre mentions exigées sont vides au départ
+    (e-mail, téléphone, responsable, hébergeur), le siège vient des statuts."""
+    corps = client.get("/mentions-legales/").content.decode()
+
+    assert "49 rue de la Cathédrale, 86000 Poitiers" in corps
+    assert corps.count("À compléter") == 4
+
+
+def test_les_mentions_legales_suivent_les_reglages(client, db):
+    parametres = ParametresAssociation.load()
+    parametres.adresse = "12 rue des Lilas"  # déclarée, case non cochée : privée
+    parametres.siege_public = "3 place du Marché, 86000 Poitiers"
+    parametres.email_public = "bonjour@improliante.test"
+    parametres.telephone_public = "01 23 45 67 89"
+    parametres.responsable_publication = "Camille Roux, présidence"
+    parametres.hebergeur = "Hébergeur Exemple\n1 rue du Serveur"
+    parametres.save()
+
+    corps = client.get("/mentions-legales/").content.decode()
+
+    for attendu in (
+        "3 place du Marché",
+        "bonjour@improliante.test",
+        'href="tel:0123456789"',
+        "Camille Roux, présidence",
+        "Hébergeur Exemple<br>1 rue du Serveur",
+    ):
+        assert attendu in corps
+    assert "À compléter" not in corps
+    assert "12 rue des Lilas" not in corps
 
 
 def test_contact_et_connexion_sont_au_pied_et_plus_dans_le_menu(client, db):
@@ -2019,13 +2052,65 @@ def test_chaque_pastille_montre_les_couleurs_de_sa_palette():
         encoding="utf-8"
     )
     racine = _jetons_du_theme(css, ":root")
-    # Deux palettes portent un autre fond en tête : l'encre et la crème.
+    # Trois palettes portent un autre fond en tête : l'encre (deux) et la crème.
     parties = {
         2: ("--ink", "--accent"),
         3: ("--surface-alt", "--couleur-primaire"),
+        5: ("--ink", "--accent"),
     }
     for numero in range(1, 19):
         jetons = racine | _jetons_du_theme(css, f'html[data-theme="{numero}"]')
         pastille = _jetons_du_theme(css, f".pastille--{numero}")
         teinte, pointe = parties.get(numero, ("--couleur-primaire", "--accent"))
         assert pastille == {"--teinte": jetons[teinte], "--pointe": jetons[pointe]}, numero
+
+
+# --- Contact public d'un artiste (VIT-4) ------------------------------------
+
+
+def _porteuse(*, visible=True, **contact):
+    """Une artiste aux coordonnées PRIVÉES remplies, porteuse d'un spectacle."""
+    membre = _membre("Porteuse", visible=visible)
+    membre.email = "connexion@prive.example"
+    membre.telephone = "06 00 00 00 00"
+    for nom, valeur in contact.items():
+        setattr(membre, nom, valeur)
+    membre.save()
+    spectacle = Spectacle.objects.create(
+        titre="SpectaclePorte", statut_moderation=Spectacle.StatutModeration.PUBLIE
+    )
+    spectacle.porteurs.add(membre)
+    return membre, f"/spectacles/{spectacle.pk}/"
+
+
+def test_sans_contact_public_les_coordonnees_privees_ne_sortent_pas(client, db):
+    membre, page_spectacle = _porteuse()
+    for adresse in (membre.get_absolute_url(), page_spectacle):
+        corps = client.get(adresse).content.decode()
+        assert "connexion@prive.example" not in corps
+        assert "06 00 00 00 00" not in corps
+    assert 'id="titre-contact"' not in client.get(page_spectacle).content.decode()
+
+
+def test_le_contact_public_s_affiche_sur_la_page_et_le_spectacle(client, db):
+    membre, page_spectacle = _porteuse(
+        email_public="scene@public.example", telephone_public="07 11 22 33 44"
+    )
+    for adresse in (membre.get_absolute_url(), page_spectacle):
+        corps = client.get(adresse).content.decode()
+        assert 'href="mailto:scene@public.example"' in corps
+        assert 'href="tel:0711223344"' in corps
+        assert "connexion@prive.example" not in corps
+        assert "06 00 00 00 00" not in corps
+
+
+def test_un_seul_moyen_de_contact_suffit(client, db):
+    _, page_spectacle = _porteuse(telephone_public="07 11 22 33 44")
+    corps = client.get(page_spectacle).content.decode()
+    assert 'href="tel:0711223344"' in corps
+    assert "mailto:" not in corps
+
+
+def test_une_page_retiree_retire_le_contact_du_spectacle(client, db):
+    _, page_spectacle = _porteuse(visible=False, email_public="scene@public.example")
+    assert "scene@public.example" not in client.get(page_spectacle).content.decode()

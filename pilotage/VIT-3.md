@@ -18,6 +18,7 @@ request.
 
 - [x] Arrêter la direction visuelle parmi les trois — **grandes affiches**, choisie le 25 décembre 2026
 - [x] Couleurs servies à l'arrivée : la palette 5, « nuit bleue » ; les dix-huit restent offertes
+- [x] Dans la palette 5, le bandeau et le pied sont bleu nuit ; le rouge ne reste que sur les boutons, les dates et les liens
 
 ### Grandes affiches
 - [x] L'accueil ouvre sur la prochaine date publique et son affiche, sans les répéter plus bas
@@ -28,7 +29,8 @@ request.
 - [x] Pied de page : le nom à gauche, Contact, Confidentialité et Plan du site à droite, « Couleurs » sous un filet ; aucun débordement à 320 px, texte maximal
 - [x] Menu public réduit à cinq liens : Contact et Connexion sont au pied, une icône à droite de l'en-tête ouvre la connexion (« Mon espace » une fois connecté)
 - [x] Page `/plan-du-site/` : ne nomme que ce qui est public, un test le tient
-- [ ] Page « Mentions légales », à créer avec les informations de l'association avant la mise en ligne
+- [x] Page `/mentions-legales/`, liée au pied et réglable dans Réglages → Page Contact ; une mention vide s'y lit « À compléter », un test le tient
+- [ ] Avant la mise en ligne, `/mentions-legales/` n'affiche plus aucun « À compléter » : e-mail, téléphone, responsable de publication et hébergeur saisis
 - [x] Les pastilles de « Couleurs » portent les teintes de leur palette : un test le tient
 - [ ] Passe `qa/grandes-affiches.md` jouée sur un vrai téléphone et un ordinateur
 
@@ -67,6 +69,11 @@ request.
 - [ ] Regarder à l'écran les dix-huit palettes en mode sombre : le test mesure la couleur, pas la lisibilité d'ensemble
 
 ## Contexte
+
+**Décision du 26 décembre 2026 — moins de rouge.** Le bandeau et le pied rouge corail
+de la palette 5 passent au bleu nuit, choix fait sur captures. Écarté : ne changer que
+le pied. Contrepartie acceptée : les pages d'artiste ne se distinguent plus par la
+couleur. Pour revenir en arrière, retirer `--champ` et `--champ-ombre` de la palette 5.
 
 **Décision du 25 décembre 2026.** Trois directions comparées en maquette : grandes
 affiches, programme de saison, la troupe d'abord. Retenue : grandes affiches. Un

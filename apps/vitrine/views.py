@@ -126,6 +126,11 @@ def detail_spectacle(request, pk: int):
         "spectacle": spectacle,
         "prochaines_dates": prochaines_dates,
         "distribution": spectacle.distribution.select_related("membre__photo", "membre__user"),
+        # Qui joindre pour ce spectacle : les porteurs dont la page est en ligne
+        # ET qui ont publié un contact. Retirer sa page retire aussi son contact.
+        "contacts": spectacle.porteurs.filter(visible_sur_site=True)
+        .exclude(email_public="", telephone_public="")
+        .select_related("user"),
         "og_image": seo.image_partage(request, spectacle.affiche),
         "jsonld": seo.spectacle_json_ld(request, spectacle),
     }
@@ -495,6 +500,13 @@ def contact_merci(request):
 def confidentialite(request):
     """Politique de confidentialité (RGPD)."""
     return render(request, "vitrine/confidentialite.html")
+
+
+def mentions_legales(request):
+    """Mentions légales (LCEN, art. 1-1), tirées des réglages du bureau."""
+    return render(
+        request, "vitrine/mentions_legales.html", {"association": ParametresAssociation.load()}
+    )
 
 
 def plan_du_site(request):

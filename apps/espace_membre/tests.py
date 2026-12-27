@@ -1484,6 +1484,27 @@ def test_publier_met_la_page_en_ligne(client, db):
     assert brouillon_en_attente(membre) is False
 
 
+def test_le_contact_public_attend_la_publication_et_s_efface(client, db):
+    """Le choix du membre est la saisie : rien avant « Publier », et vider le
+    champ puis publier retire le contact du site."""
+    membre = _membre("alice")
+    client.force_login(membre.user)
+    contact = {"email_public": "scene@alice.example", "telephone_public": "07 11 22 33 44"}
+
+    client.post(PROFIL, _donnees_profil(**contact))
+    membre.refresh_from_db()
+    assert (membre.email_public, membre.telephone_public) == ("", "")
+
+    client.post(PROFIL, _donnees_profil(**contact, action="publier"))
+    membre.refresh_from_db()
+    assert membre.email_public == "scene@alice.example"
+    assert membre.telephone_public == "07 11 22 33 44"
+
+    client.post(PROFIL, _donnees_profil(action="publier"))
+    membre.refresh_from_db()
+    assert (membre.email_public, membre.telephone_public) == ("", "")
+
+
 def test_publier_sans_rien_de_neuf_le_dit_au_lieu_de_lever(client, db):
     """Double-clic, retour arrière du navigateur : un non-événement, pas une
     erreur. C'est la leçon du bouton « Retirer » de la gouvernance."""

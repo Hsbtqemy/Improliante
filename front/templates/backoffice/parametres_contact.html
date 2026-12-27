@@ -25,6 +25,17 @@
       {% include "_champ.html" with field=form.afficher_adresse_postale %}
     </fieldset>
 
+    <fieldset class="bloc-form">
+      <legend>Mentions légales</legend>
+      <p class="champ__aide">
+        La page <a href="{% url 'vitrine:mentions_legales' %}">Mentions légales</a> reprend
+        aussi l'e-mail et le téléphone ci-dessus. Ce qui manque y est marqué « À compléter ».
+      </p>
+      {% include "_champ.html" with field=form.siege_public %}
+      {% include "_champ.html" with field=form.responsable_publication %}
+      {% include "_champ.html" with field=form.hebergeur %}
+    </fieldset>
+
     {% include "backoffice/_fiche_formset.html" with titre="Interlocuteurs affichés sur la page Contact" %}
 
     <div class="formulaire__actions">

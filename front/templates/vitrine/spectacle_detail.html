@@ -74,5 +74,26 @@
         {% endfor %}
       </ul>
     {% endif %}
+
+    {% if contacts %}
+      <section aria-labelledby="titre-contact">
+        <h2 id="titre-contact">Contact</h2>
+        <ul class="coordonnees">
+          {% for porteur in contacts %}
+            <li>
+              <a href="{{ porteur.get_absolute_url }}">{{ porteur }}</a>
+              <span class="coordonnees__moyens">
+                {% if porteur.email_public %}
+                  <a href="mailto:{{ porteur.email_public }}">{{ porteur.email_public }}</a>
+                {% endif %}
+                {% if porteur.telephone_public %}
+                  <a href="tel:{{ porteur.telephone_public|cut:" " }}">{{ porteur.telephone_public }}</a>
+                {% endif %}
+              </span>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
   </article>
 {% endblock %}

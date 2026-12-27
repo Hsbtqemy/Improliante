@@ -46,8 +46,20 @@
       {% endif %}
       <h1 class="hero__titre">{{ membre }}</h1>
       {% if membre.role_public %}<p class="hero__sous">{{ membre.role_public }}</p>{% endif %}
-      {% if membre.site_web or membre.liens_reseaux.all %}
-        <nav class="linktree" aria-label="Liens de {{ membre }}">
+      {% if membre.email_public or membre.telephone_public or membre.site_web or membre.liens_reseaux.all %}
+        <nav class="linktree" aria-label="Contact et liens de {{ membre }}">
+          {% if membre.email_public %}
+            <a class="linktree__lien" href="mailto:{{ membre.email_public }}">
+              <svg class="ico" aria-hidden="true"><use href="#ico-enveloppe"></use></svg>
+              <span>{{ membre.email_public }}</span>
+            </a>
+          {% endif %}
+          {% if membre.telephone_public %}
+            <a class="linktree__lien" href="tel:{{ membre.telephone_public|cut:" " }}">
+              <svg class="ico" aria-hidden="true"><use href="#ico-telephone"></use></svg>
+              <span>{{ membre.telephone_public }}</span>
+            </a>
+          {% endif %}
           {% if membre.site_web %}
             <a class="linktree__lien" href="{{ membre.site_web }}" rel="noopener nofollow" target="_blank">
               <svg class="ico" aria-hidden="true"><use href="#ico-globe"></use></svg>

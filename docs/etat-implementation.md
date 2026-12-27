@@ -61,6 +61,12 @@ enregistrée : pas de seconde maquette à tenir à jour. Écrire `Membre` — bu
 admin, services — c'est publier ; l'écran du bureau signale un brouillon en
 attente, qui recouvrira sa saisie.
 
+**Contact public d'un artiste** : `email_public` et `telephone_public` font partie
+de ce jeu partagé. Vides par défaut, ils ne s'affichent que si la personne les
+remplit et publie : sur sa page, et sur celle des spectacles qu'elle porte tant que
+sa page est en ligne. `Membre.email` (connexion) et `Membre.telephone` (bureau) ne
+sortent jamais.
+
 **Images non publiées** : la photo d'un brouillon est écrite sous
 `MEDIA_PRIVE_ROOT` (`Media.fichier_prive`, `StockagePrive`) et servie par
 `espace_membre/views.py::photo_de_brouillon`, qui décide sur le rattachement —

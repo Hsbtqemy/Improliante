@@ -69,6 +69,21 @@ class ContenuPublicArtiste(models.Model):
     )
     bio = models.TextField("biographie", blank=True)
     site_web = models.URLField("site web", blank=True)
+    # Distincts de `Membre.email` (identifiant de connexion) et de
+    # `Membre.telephone` (connu du seul bureau) : ces deux-là ne sortent jamais.
+    # Le choix de la personne EST la saisie : vide, rien ne s'affiche.
+    email_public = models.EmailField(
+        "e-mail public",
+        blank=True,
+        help_text="Affiché sur votre page et sur celle des spectacles que vous portez. "
+        "Vide, rien ne s'affiche.",
+    )
+    telephone_public = models.CharField(
+        "téléphone public",
+        max_length=32,
+        blank=True,
+        help_text="Affiché aux mêmes endroits. Vide, rien ne s'affiche.",
+    )
     photo = models.ForeignKey(
         "medias.Media",
         on_delete=models.SET_NULL,
@@ -433,6 +448,27 @@ class ParametresAssociation(models.Model):
         default=False,
         help_text="L'adresse déclarée plus haut est souvent le domicile d'un "
         "membre : elle reste privée tant que cette case n'est pas cochée.",
+    )
+
+    # Mentions légales du site. Le siège y est saisi à part de l'adresse déclarée
+    # ci-dessus : l'écrire ici, c'est le publier, sans passer par la case.
+    siege_public = models.CharField(
+        "siège affiché",
+        max_length=255,
+        blank=True,
+        default="Chez Poitiers jeunes, 49 rue de la Cathédrale, 86000 Poitiers",
+        help_text="Tel qu'écrit dans les statuts. Publié sur la page Mentions légales.",
+    )
+    responsable_publication = models.CharField(
+        "responsable de publication",
+        max_length=200,
+        blank=True,
+        help_text="Prénom, nom et fonction. Dans une association, c'est la présidence.",
+    )
+    hebergeur = models.TextField(
+        "hébergeur du site",
+        blank=True,
+        help_text="Nom, adresse et téléphone de l'entreprise qui héberge le site.",
     )
 
     numero_rna = models.CharField("n° RNA", max_length=20, blank=True)
