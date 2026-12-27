@@ -1,16 +1,20 @@
 ---
 chantier: DEP-1
-statut: différé
+statut: interrompu
 ---
 
 # DEP-1 — déploiement VPS
 
-**Arrêté sur** — audit des six fichiers de `deploiement/` face à `config/settings.py`,
-six défauts corrigés dont quatre bloquants, puis l'audit lui-même relu et deux de
-ses corrections refaites, commit `5a673b6`, 28 août. Rien n'est encore
-provisionné côté VPS Infomaniak : la suite commence au premier `ssh`.
+**Arrêté sur** — `deploiement/installer.sh` écrit et essayé dans un conteneur Ubuntu 24.04
+(systemd et certificat simulés), 27 décembre. Cible provisoire : `improliante.univ-enragee.fr`,
+sur le VPS de Hugo, site fermé par un mot de passe commun. Rien n'est encore lancé sur le VPS.
 
 ## Reste
+
+### Version provisoire
+- [ ] `improliante.univ-enragee.fr` pointe vers le VPS, et `installer.sh` y va jusqu'à « Le site répond »
+- [ ] Sans le mot de passe commun, `https://improliante.univ-enragee.fr/` rend 401 ; avec, l'accueil
+- [ ] Avant de retirer `/etc/nginx/improliante-acces.conf` : mentions légales et page Confidentialité complètes
 
 ### Serveur
 - [ ] PostgreSQL répond sur le VPS, avec la base et le rôle de l'application créés — `psql -c 'select version()'` sort une version, pas une erreur de socket
