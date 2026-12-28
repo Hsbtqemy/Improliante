@@ -34,6 +34,11 @@ request.
 - [x] Les pastilles de « Couleurs » portent les teintes de leur palette : un test le tient
 - [ ] Passe `qa/grandes-affiches.md` jouée sur un vrai téléphone et un ordinateur
 
+### Page d'une date
+- [x] Reliée à un spectacle publié, la page d'une date montre son synopsis, sa distribution et ses autres dates publiques à venir ; d'un spectacle non publié, rien ne paraît : des tests le tiennent
+- [x] À 320 px, la page d'une date ne déborde pas
+- [ ] La page du 27 janvier 2027 se lit bien avec le vrai synopsis et l'affiche en largeur, sur téléphone et ordinateur
+
 ### Échelle des titres
 - [x] Le mois de l'agenda passait SOUS les titres d'événements qu'il groupe : remis à 1.4rem
 - [x] La mesure compare, sur les 67 pages rendues, chaque h3 au h2 qui ouvre sa section, et porte son témoin nommé
