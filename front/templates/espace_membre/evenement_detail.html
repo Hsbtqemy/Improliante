@@ -41,7 +41,7 @@
         </p>
       {% endif %}
       {% if evenement.spectacle_id %}
-        <p class="agenda-carte__spectacle">↳ Représentation de « {{ evenement.spectacle.titre }} »</p>
+        <p class="agenda-carte__spectacle">↳ Représentation de {% if spectacle_du_membre %}<a href="{% url 'espace_membre:voir_projet' pk=evenement.spectacle_id %}">« {{ evenement.spectacle.titre }} »</a>{% else %}« {{ evenement.spectacle.titre }} »{% endif %}</p>
       {% endif %}
       {% if evenement.description %}
         {{ evenement.description|linebreaks }}

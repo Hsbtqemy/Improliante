@@ -487,6 +487,66 @@ def test_membre_ne_peut_rattacher_que_ses_propres_spectacles(client, db):
     assert Evenement.objects.count() == 0
 
 
+def test_membre_ajoute_une_date_depuis_son_spectacle(client, db):
+    membre = _membre("alice")
+    spectacle = Spectacle.objects.create(titre="La valise")
+    spectacle.porteurs.add(membre)
+    client.force_login(membre.user)
+    fiche = f"/espace/projets/{spectacle.pk}/"
+    ajout = f"/espace/evenements/nouveau/?spectacle={spectacle.pk}"
+    assert ajout in client.get(fiche).content.decode()
+
+    form = client.get(ajout).context["form"]
+    assert form["spectacle"].value() == spectacle.pk
+    assert form["titre"].value() == "La valise"
+
+    donnees = _donnees_evenement(spectacle=spectacle.pk, action="publier")
+    assert client.post(ajout, donnees).url == fiche
+    date = spectacle.representations.get()
+    assert date.cree_par == membre.user
+    assert date.statut_moderation == Statut.PUBLIE
+    assert f"/espace/evenements/{date.pk}/" in client.get(fiche).content.decode()
+    assert fiche in client.get(f"/espace/evenements/{date.pk}/").content.decode()
+
+
+def test_nouvelle_date_ignore_le_spectacle_d_un_autre(client, db):
+    """ANTI-IDOR : ni préremplissage, ni titre révélé."""
+    membre = _membre("alice")
+    spectacle = Spectacle.objects.create(titre="Show de Bob")
+    spectacle.porteurs.add(_membre("bob"))
+    client.force_login(membre.user)
+    reponse = client.get(f"/espace/evenements/nouveau/?spectacle={spectacle.pk}")
+    assert reponse.status_code == 200
+    assert "Show de Bob" not in reponse.content.decode()
+
+
+def test_fiche_spectacle_tait_les_dates_non_partagees(client, db):
+    """Un porteur ne voit ni le brouillon d'un autre, ni une date interne."""
+    alice, bob = _membre("alice"), _membre("bob")
+    spectacle = Spectacle.objects.create(titre="À deux")
+    spectacle.porteurs.add(alice, bob)
+    for titre, statut, visibilite in [
+        ("Brouillon de Bob", Statut.BROUILLON, Evenement.Visibilite.PUBLIC),
+        ("Filage interne", Statut.PUBLIE, Evenement.Visibilite.INTERNE),
+        ("Première publique", Statut.PUBLIE, Evenement.Visibilite.PUBLIC),
+    ]:
+        date = Evenement.objects.create(
+            titre=titre,
+            date_debut=make_aware(datetime(2026, 9, 1, 20, 30)),
+            cree_par=bob.user,
+            spectacle=spectacle,
+            statut_moderation=statut,
+            visibilite=visibilite,
+        )
+    client.force_login(alice.user)
+    corps = client.get(f"/espace/projets/{spectacle.pk}/").content.decode()
+    assert "Première publique" in corps
+    assert "Brouillon de Bob" not in corps
+    assert "Filage interne" not in corps
+    # Visible, mais pas ouvrable : sa fiche de gestion répondrait 404.
+    assert f"/espace/evenements/{date.pk}/" not in corps
+
+
 def test_mes_evenements_ne_liste_que_les_siens(client, db):
     membre = _membre("alice")
     Evenement.objects.create(
