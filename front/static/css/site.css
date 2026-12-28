@@ -4021,6 +4021,9 @@ a.ticket:hover .ticket__quand {
 .fiche-membre__bio {
   margin-top: 2.75rem;
 }
+.fiche__suite {
+  margin-top: 2.25rem;
+}
 
 .distribution {
   list-style: none;
