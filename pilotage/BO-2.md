@@ -20,7 +20,7 @@ un objet géré depuis le bureau au lieu de deux champs texte, commit `c123942`,
 - [x] `main` est poussé sur `origin` : sans intégration, `BO-2` ne pourrait pas passer `livré` sans être démenti à l'écran
 
 ### Vérifications à l'œil
-- [ ] Sur 375 px, les quatre onglets de réglages restent tous atteignables — l'écran d'avant n'en portait aucun, cette barre n'a jamais été vue à cette largeur
+- [ ] Sur 375 px, les six onglets de réglages se lisent en grille de deux colonnes, tous visibles sans défiler de côté ; sur ordinateur ils tiennent sur une seule ligne
 - [ ] Une signature téléversée s'imprime à la bonne taille sur les trois gabarits, devis, facture et cerfa — les tests vérifient que le bloc est là ou absent, jamais ses proportions
 - [ ] Une signature photographiée au téléphone, donc lourde, ne fait pas gonfler le PDF au-delà de quelques centaines de ko — l'image est embarquée en data-URI dans le document, son poids est celui du fichier téléversé
 
