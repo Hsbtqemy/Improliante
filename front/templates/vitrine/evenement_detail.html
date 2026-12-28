@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 
 {% block title %}{{ evenement.titre }} — Agenda — L'Improliante{% endblock %}
-{% block description %}{{ evenement.description|truncatewords:25 }}{% endblock %}
+{% block description %}{% firstof evenement.description spectacle.synopsis as resume %}{{ resume|truncatewords:25 }}{% endblock %}
 {% block og_type %}article{% endblock %}
 {% block og_title %}{{ evenement.titre }}{% endblock %}
-{% block og_description %}{{ evenement.description|truncatewords:30 }}{% endblock %}
+{% block og_description %}{% firstof evenement.description spectacle.synopsis as resume %}{{ resume|truncatewords:30 }}{% endblock %}
 
 {% block contenu %}
   <header class="hero">
@@ -60,13 +60,29 @@
     {% endif %}
     {% comment %}
       `spectacle` vaut le spectacle rattaché SEULEMENT s'il est publié : une
-      date peut être annoncée avant l'œuvre, et le lien mènerait alors à une
-      page introuvable.
+      date peut être annoncée avant l'œuvre, et rien d'elle ne paraît alors ici.
+      Son synopsis et son équipe sont relus sur le spectacle, jamais recopiés
+      dans la date : les corriger là-bas corrige toutes les dates.
     {% endcomment %}
     {% if spectacle %}
-      <p>
+      {% if synopsis %}
+        <h2>Synopsis</h2>
+        <div class="lecture{% if not evenement.description %} lecture--chapeau{% endif %}">{{ synopsis|linebreaks }}</div>
+      {% endif %}
+
+      {% if distribution %}
+        <h2>Distribution</h2>
+        {% include "vitrine/_distribution.html" %}
+      {% endif %}
+
+      <p class="fiche__suite">
         <a class="lien-bouton" href="{% url 'vitrine:spectacle' spectacle.pk %}">{% if spectacle.titre == evenement.titre %}Découvrir le spectacle{% else %}Découvrir « {{ spectacle.titre }} »{% endif %}</a>
       </p>
+
+      {% if autres_dates %}
+        <h2>Autres dates</h2>
+        {% include "vitrine/_liste_dates.html" with dates=autres_dates %}
+      {% endif %}
     {% endif %}
   </article>
 {% endblock %}

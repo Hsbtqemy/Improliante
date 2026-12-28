@@ -2179,3 +2179,101 @@ def test_un_seul_moyen_de_contact_suffit(client, db):
 def test_une_page_retiree_retire_le_contact_du_spectacle(client, db):
     _, page_spectacle = _porteuse(visible=False, email_public="scene@public.example")
     assert "scene@public.example" not in client.get(page_spectacle).content.decode()
+
+
+# --- Une date reprend les informations de son spectacle -------------------
+
+
+def _date_de(spectacle, titre="La femme aux larmes", **extra):
+    evenement = _evenement(titre, **extra)
+    evenement.spectacle = spectacle
+    evenement.save()
+    return evenement
+
+
+def _spectacle_complet(**extra):
+    champs = {
+        "titre": "La femme aux larmes",
+        "synopsis": "Trois contes se répondent.",
+        "statut_moderation": Spectacle.StatutModeration.PUBLIE,
+        **extra,
+    }
+    spectacle = Spectacle.objects.create(**champs)
+    spectacle.distribution.create(nom_externe="Invitee Dehors", role="lumière")
+    return spectacle
+
+
+def test_une_date_reprend_le_synopsis_la_distribution_et_les_autres_dates(client, db):
+    spectacle = _spectacle_complet()
+    evenement = _date_de(spectacle)
+    autre = _date_de(spectacle, dans_jours=20)
+
+    corps = client.get(f"/agenda/{evenement.pk}/").content.decode()
+
+    assert "<p>Trois contes se répondent.</p>" in corps
+    assert "Invitee Dehors" in corps
+    assert "Autres dates" in corps
+    assert f'href="/agenda/{autre.pk}/"' in corps
+    # La date affichée ne se propose pas elle-même.
+    assert f'href="/agenda/{evenement.pk}/"' not in corps
+    # Sans description propre, le résumé partagé (moteurs et réseaux) est celui du spectacle.
+    assert corps.count('content="Trois contes se répondent."') == 2
+
+
+def test_une_date_ne_dit_rien_d_un_spectacle_non_publie(client, db):
+    spectacle = _spectacle_complet(statut_moderation=Spectacle.StatutModeration.BROUILLON)
+    evenement = _date_de(spectacle, "Soirée surprise")
+    _date_de(spectacle, "Seconde surprise", dans_jours=20)
+
+    corps = client.get(f"/agenda/{evenement.pk}/").content.decode()
+
+    for secret in ("Trois contes", "Invitee Dehors", "La femme aux larmes", "Autres dates"):
+        assert secret not in corps
+
+
+def test_les_autres_dates_taisent_les_passees_et_les_non_publiques(client, db):
+    spectacle = _spectacle_complet()
+    evenement = _date_de(spectacle)
+    cachees = [
+        _date_de(spectacle, dans_jours=-3),
+        _date_de(spectacle, visibilite=Evenement.Visibilite.MEMBRES),
+        _date_de(spectacle, statut=Evenement.StatutModeration.BROUILLON),
+    ]
+
+    corps = client.get(f"/agenda/{evenement.pk}/").content.decode()
+
+    assert "Autres dates" not in corps
+    for cachee in cachees:
+        assert f"/agenda/{cachee.pk}/" not in corps
+
+
+def test_la_distribution_d_une_date_ne_montre_que_les_pages_consenties(client, db):
+    spectacle = _spectacle_complet()
+    visible = Membre.objects.create(prenom="Ada", nom="Visible", visible_sur_site=True)
+    discret = Membre.objects.create(prenom="Bob", nom="Discret", visible_sur_site=False)
+    for membre in (visible, discret):
+        spectacle.distribution.create(membre=membre, role="jeu")
+    evenement = _date_de(spectacle)
+
+    corps = client.get(f"/agenda/{evenement.pk}/").content.decode()
+
+    assert f'href="{visible.get_absolute_url()}"' in corps
+    assert "Bob Discret" in corps
+    assert discret.get_absolute_url() not in corps
+
+
+def test_la_description_d_une_date_cotoie_le_synopsis_sans_le_repeter(client, db):
+    spectacle = _spectacle_complet()
+    evenement = _date_de(spectacle)
+
+    evenement.description = "Rencontre après la représentation."
+    evenement.save()
+    corps = client.get(f"/agenda/{evenement.pk}/").content.decode()
+    assert "<p>Rencontre après la représentation.</p>" in corps
+    assert "<p>Trois contes se répondent.</p>" in corps
+
+    # Le synopsis recopié à la main dans la date ne paraît qu'une fois.
+    evenement.description = spectacle.synopsis
+    evenement.save()
+    corps = client.get(f"/agenda/{evenement.pk}/").content.decode()
+    assert corps.count("<p>Trois contes se répondent.</p>") == 1

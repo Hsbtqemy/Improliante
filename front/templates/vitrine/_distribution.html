@@ -1,0 +1,23 @@
+{% comment %}
+  L'équipe d'un spectacle, sur sa fiche et sur celle de chacune de ses dates.
+  Attend `distribution` (les LigneDistribution du spectacle).
+{% endcomment %}
+<ul class="distribution">
+  {% for ligne in distribution %}
+    {% comment %}
+      Portrait et lien seulement pour qui a choisi d'être visible sur le
+      site : les autres, membres ou invités, gardent leur nom et leur rôle.
+    {% endcomment %}
+    <li class="distribution__ligne">
+      {% if ligne.membre and ligne.membre.visible_sur_site %}
+        {% if ligne.membre.photo and ligne.membre.photo.fichier %}
+          {% include "_image.html" with media=ligne.membre.photo classe="distribution__photo" tailles="(min-width: 48rem) 12rem, 30vw" decoratif=1 %}
+        {% endif %}
+        <a class="distribution__nom" href="{{ ligne.membre.get_absolute_url }}">{{ ligne.membre }}</a>
+      {% else %}
+        <span class="distribution__nom">{% if ligne.membre %}{{ ligne.membre }}{% else %}{{ ligne.nom_externe }}{% endif %}</span>
+      {% endif %}
+      <span class="distribution__role">{{ ligne.role }}</span>
+    </li>
+  {% endfor %}
+</ul>

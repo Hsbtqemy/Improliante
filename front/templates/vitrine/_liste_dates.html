@@ -1,0 +1,14 @@
+{% comment %}
+  Des dates d'un même spectacle, en liste. Attend `dates` et `spectacle` ; le
+  titre d'une date n'est redit que s'il diffère de celui du spectacle.
+{% endcomment %}
+<ul class="liste-dates">
+  {% for evenement in dates %}
+    <li>
+      <a href="{% url 'vitrine:evenement' evenement.pk %}">{{ evenement.date_debut|date:"l j F Y" }}, {{ evenement.date_debut|date:"G\hi" }}</a>
+      {% firstof evenement.lieu_texte evenement.lieu.nom as lieu_nom %}
+      {% if evenement.titre != spectacle.titre %}<span>{{ evenement.titre }}</span>{% endif %}
+      {% if lieu_nom %}<span>{{ lieu_nom }}</span>{% endif %}
+    </li>
+  {% endfor %}
+</ul>

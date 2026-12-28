@@ -103,6 +103,24 @@ def liste_spectacles(request):
     return render(request, "vitrine/spectacles_liste.html", contexte)
 
 
+def _prochaines_dates(spectacle):
+    """Représentations publiques et à venir d'un spectacle, la plus proche d'abord."""
+    return (
+        spectacle.representations.filter(
+            statut_moderation=_EVT_PUBLIE,
+            visibilite=_EVT_PUBLIC,
+            date_debut__gte=timezone.now(),
+        )
+        .select_related("lieu")
+        .order_by("date_debut")
+    )
+
+
+def _distribution(spectacle):
+    """L'équipe d'un spectacle, avec ce que `_distribution.html` affiche."""
+    return spectacle.distribution.select_related("membre__photo", "membre__user")
+
+
 def detail_spectacle(request, pk: int):
     """Fiche d'un spectacle publié (404 sinon), avec ses représentations à venir.
 
@@ -113,19 +131,10 @@ def detail_spectacle(request, pk: int):
     L'historique des représentations est une autre page, avec son propre titre,
     et il n'existe pas encore (FRONT-04)."""
     spectacle = get_object_or_404(Spectacle.objects.filter(statut_moderation=_PUBLIE), pk=pk)
-    prochaines_dates = (
-        spectacle.representations.filter(
-            statut_moderation=Evenement.StatutModeration.PUBLIE,
-            visibilite=Evenement.Visibilite.PUBLIC,
-            date_debut__gte=timezone.now(),
-        )
-        .select_related("lieu")
-        .order_by("date_debut")
-    )
     contexte = {
         "spectacle": spectacle,
-        "prochaines_dates": prochaines_dates,
-        "distribution": spectacle.distribution.select_related("membre__photo", "membre__user"),
+        "prochaines_dates": _prochaines_dates(spectacle),
+        "distribution": _distribution(spectacle),
         # Qui joindre pour ce spectacle : les porteurs dont la page est en ligne
         # ET qui ont publié un contact. Retirer sa page retire aussi son contact.
         "contacts": spectacle.porteurs.filter(visible_sur_site=True)
@@ -138,7 +147,11 @@ def detail_spectacle(request, pk: int):
 
 
 def detail_evenement(request, pk: int):
-    """Fiche d'un événement public (404 sinon) — la date partageable de l'agenda."""
+    """Fiche d'un événement public (404 sinon) — la date partageable de l'agenda.
+
+    Reliée à un spectacle publié, elle en reprend le synopsis, l'équipe et les
+    autres dates : on y arrive souvent par un lien partagé, sans avoir vu la
+    fiche du spectacle."""
     evenement = get_object_or_404(
         Evenement.objects.select_related("lieu", "spectacle__affiche", "affiche"),
         pk=pk,
@@ -159,6 +172,15 @@ def detail_evenement(request, pk: int):
         # distingue « pas de jauge » de « plus de place ».
         "restantes": agenda_services.places_restantes(evenement),
     }
+    if spectacle:
+        # Avant cette reprise, le synopsis se recopiait dans la description de
+        # la date : le même texte ne paraît pas deux fois.
+        synopsis = spectacle.synopsis.strip()
+        contexte |= {
+            "synopsis": synopsis if synopsis != evenement.description.strip() else "",
+            "distribution": _distribution(spectacle),
+            "autres_dates": _prochaines_dates(spectacle).exclude(pk=evenement.pk),
+        }
     return render(request, "vitrine/evenement_detail.html", contexte)
 
 
