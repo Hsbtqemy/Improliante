@@ -78,5 +78,13 @@
     {% endif %}
   </div>
 
+  <section class="accueil-bloc" aria-labelledby="t-dates">
+    <div class="accueil-bloc__tete">
+      <h2 id="t-dates">Dates</h2>
+      {% if peut_ecrire_espace %}<a class="lien-bouton" href="{% url 'espace_membre:creer_evenement' %}?spectacle={{ projet.pk }}">+ Ajouter une date</a>{% endif %}
+    </div>
+    {% include "_dates_spectacle.html" with spectacle=projet %}
+  </section>
+
   <p><a href="{% url 'espace_membre:mes_projets' %}">← Retour à mes spectacles et dates</a></p>
 {% endblock %}

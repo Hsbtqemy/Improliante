@@ -1,5 +1,9 @@
-{% comment %}Onglets des réglages (même composant que Factures et devis / Budget / Membres).{% endcomment %}
+{% comment %}
+Onglets des réglages (même composant que Factures et devis / Budget / Membres).
+Six entrées : le cadre `onglets-cadre` les range en grille quand la ligne ne tient pas.
+{% endcomment %}
 {% with vn=request.resolver_match.view_name %}
+<div class="onglets-cadre">
 <nav class="onglets" aria-label="Réglages">
   <a class="onglet{% if vn == 'backoffice:parametres_identite' %} onglet--actif{% endif %}" href="{% url 'backoffice:parametres_identite' %}"{% if vn == 'backoffice:parametres_identite' %} aria-current="page"{% endif %}>Identité légale</a>
   <a class="onglet{% if vn == 'backoffice:parametres_site' %} onglet--actif{% endif %}" href="{% url 'backoffice:parametres_site' %}"{% if vn == 'backoffice:parametres_site' %} aria-current="page"{% endif %}>Textes du site</a>
@@ -8,4 +12,5 @@
   <a class="onglet{% if vn == 'backoffice:equipe_bureau' %} onglet--actif{% endif %}" href="{% url 'backoffice:equipe_bureau' %}"{% if vn == 'backoffice:equipe_bureau' %} aria-current="page"{% endif %}>Accès au bureau</a>
   <a class="onglet{% if vn == 'backoffice:parametres_fonctions' %} onglet--actif{% endif %}" href="{% url 'backoffice:parametres_fonctions' %}"{% if vn == 'backoffice:parametres_fonctions' %} aria-current="page"{% endif %}>Fonctions</a>
 </nav>
+</div>
 {% endwith %}

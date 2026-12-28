@@ -153,6 +153,88 @@ def ouvrir_compte(membre: Membre) -> tuple[str, str]:
     return jeton_activation(user)
 
 
+class LiaisonCompteImpossible(Exception):
+    """La fiche a déjà un compte, ou le compte n'est pas (ou plus) à relier."""
+
+
+class NouveauLienImpossible(Exception):
+    """Pas de lien d'activation à refaire pour cette fiche."""
+
+
+def compte_reserve(user: Utilisateur, par) -> bool:
+    """Vrai si `par` ne peut ni relier ce compte ni en refaire le lien d'activation.
+
+    Un compte technique (superutilisateur ou `is_staff`) ouvre l'admin, que le
+    bureau n'a pas : seul un superutilisateur y touche, sans quoi ces deux gestes
+    seraient un moyen d'en prendre un (cf. `email_reserve`)."""
+    return (user.is_superuser or user.is_staff) and not par.is_superuser
+
+
+def comptes_a_relier(par):
+    """Les comptes actifs sans fiche que `par` peut relier à une fiche."""
+    comptes = Utilisateur.objects.filter(is_active=True, membre__isnull=True)
+    if not par.is_superuser:
+        comptes = comptes.filter(is_superuser=False, is_staff=False)
+    return comptes.order_by("username")
+
+
+def relier_compte(membre: Membre, user: Utilisateur, *, par) -> None:
+    """Relie une fiche sans compte à un compte existant sans fiche.
+
+    La fiche fait foi, comme à chaque enregistrement : son identité est recopiée
+    vers le compte. Ce qu'elle a de vide est d'abord repris du compte, sinon la
+    recopie l'effacerait. Identifiant et mot de passe ne changent pas."""
+    with transaction.atomic():
+        # Relus sous verrou : la page a pu vieillir depuis son affichage.
+        courant = Membre.objects.select_for_update().get(pk=membre.pk)
+        if courant.user_id is not None:
+            raise LiaisonCompteImpossible("Ce membre a déjà un compte de connexion.")
+        compte = Utilisateur.objects.select_for_update().get(pk=user.pk)
+        if not comptes_a_relier(par).filter(pk=compte.pk).exists():
+            raise LiaisonCompteImpossible("Ce compte ne peut pas être relié à une fiche.")
+        courant.user = compte
+        courant.prenom = courant.prenom or compte.first_name
+        courant.nom = courant.nom or compte.last_name
+        courant.email = courant.email or compte.email
+        courant.save(update_fields=["user", "prenom", "nom", "email", "date_modification"])
+    membre.refresh_from_db()
+    # Hors de la transaction : la recopie peut envoyer un courriel.
+    synchroniser_compte(membre, par=par)
+
+
+def peut_refaire_lien(membre: Membre, par) -> bool:
+    """Vrai si `par` peut produire un nouveau lien d'activation pour cette fiche.
+
+    Seulement tant que le compte n'a JAMAIS été activé. Au-delà, le lien
+    remplacerait le mot de passe de quelqu'un, et le bureau pourrait entrer dans
+    son compte, donc dans ses documents personnels qu'il n'a pas à voir."""
+    return (
+        membre.a_un_compte
+        and membre.user.is_active
+        and not membre.user.has_usable_password()
+        and not compte_reserve(membre.user, par)
+    )
+
+
+@transaction.atomic
+def refaire_lien_activation(membre: Membre, *, par) -> tuple[str, str]:
+    """Produit un nouveau lien d'activation ; le précédent cesse de fonctionner.
+
+    Le jeton dérive du mot de passe stocké : reposer un mot de passe inutilisable
+    (donc un nouvel aléa) périme l'ancien lien, peut-être égaré n'importe où."""
+    # Relu sous verrou : la personne s'active peut-être en ce moment même, et on
+    # n'efface pas le mot de passe qu'elle vient de choisir.
+    if membre.user_id is not None:
+        membre.user = Utilisateur.objects.select_for_update().get(pk=membre.user_id)
+    if not peut_refaire_lien(membre, par):
+        raise NouveauLienImpossible(
+            "Pas de nouveau lien possible : ce compte est déjà activé, désactivé ou réservé."
+        )
+    membre.user.set_unusable_password()
+    membre.user.save(update_fields=["password"])
+    return jeton_activation(membre.user)
+
+
 def email_reserve(membre: Membre, par) -> bool:
     """Vrai si `par` ne peut pas changer l'e-mail de cette fiche.
 

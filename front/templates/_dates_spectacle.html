@@ -1,0 +1,20 @@
+{% comment %}
+Les dates d'un spectacle, sur sa page de gestion (`bureau=True`) et dans l'espace
+membre. Attend `spectacle`, `dates_a_venir` et `dates_passees`. Les passées sont
+repliées : une tournée finie ne doit pas repousser la prochaine date.
+{% endcomment %}
+{% if dates_a_venir %}
+  <ul class="liste-projets">
+    {% for date in dates_a_venir %}{% include "_date_spectacle.html" %}{% endfor %}
+  </ul>
+{% else %}
+  <p class="accueil-vide">{% if dates_passees %}Aucune date à venir.{% else %}Aucune date pour l'instant.{% endif %}</p>
+{% endif %}
+{% if dates_passees %}
+  <details class="ajout ajout--repli">
+    <summary>Dates passées ({{ dates_passees|length }})</summary>
+    <ul class="liste-projets">
+      {% for date in dates_passees %}{% include "_date_spectacle.html" %}{% endfor %}
+    </ul>
+  </details>
+{% endif %}

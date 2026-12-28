@@ -41,16 +41,7 @@
       {% endif %}
 
       {% for field in form.champs_descriptifs %}
-        <p class="champ">
-          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-          {{ field }}
-          {% if field.help_text %}
-            <span class="champ__aide" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</span>
-          {% endif %}
-          {% for erreur in field.errors %}
-            <span class="champ__erreur" role="alert">{{ erreur }}</span>
-          {% endfor %}
-        </p>
+        {% include "_champ.html" %}
       {% endfor %}
 
       <fieldset class="formulaire__images">
@@ -66,12 +57,7 @@
           </p>
         {% endif %}
         {% for champ in form.champ_affiche %}
-          <p class="champ">
-            <label for="{{ champ.id_for_label }}">{{ champ.label }}</label>
-            {{ champ }}
-            {% if champ.help_text %}<span class="champ__aide" id="{{ champ.auto_id }}_helptext">{{ champ.help_text }}</span>{% endif %}
-            {% for erreur in champ.errors %}<span class="champ__erreur" role="alert">{{ erreur }}</span>{% endfor %}
-          </p>
+          {% include "_champ.html" with field=champ %}
         {% endfor %}
 
         <h2>Galerie</h2>
@@ -91,12 +77,7 @@
           <p class="champ__aide">Aucune image dans la galerie pour l'instant.</p>
         {% endif %}
         {% for champ in form.champ_galerie %}
-          <p class="champ">
-            <label for="{{ champ.id_for_label }}">{{ champ.label }}</label>
-            {{ champ }}
-            {% if champ.help_text %}<span class="champ__aide" id="{{ champ.auto_id }}_helptext">{{ champ.help_text }}</span>{% endif %}
-            {% for erreur in champ.errors %}<span class="champ__erreur" role="alert">{{ erreur }}</span>{% endfor %}
-          </p>
+          {% include "_champ.html" with field=champ %}
         {% endfor %}
       </fieldset>
 
@@ -119,6 +100,8 @@
   <p>
     {% if evenement %}
       <a href="{% url 'espace_membre:voir_evenement' evenement.pk %}">← Retour à la fiche</a>
+    {% elif spectacle_retour %}
+      <a href="{% url 'espace_membre:voir_projet' spectacle_retour.pk %}">← Retour à « {{ spectacle_retour.titre }} »</a>
     {% else %}
       <a href="{% url 'espace_membre:mes_projets' %}">← Retour à mes spectacles et dates</a>
     {% endif %}

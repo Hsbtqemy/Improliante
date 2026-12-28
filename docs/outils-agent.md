@@ -55,6 +55,11 @@ pas du site.
 
 ### Réinstaller
 
+**Depuis le 28 décembre 2026, le plus court est npm** : `npm i impeccable` dans un
+dossier hors du dépôt, puis `node_modules/.bin/impeccable detect --no-config <pages>`
+(moteur livré avec, vérifié en 4.13.21). La procédure ci-dessous ne sert plus que
+pour installer le skill complet.
+
 L'installeur officiel (`npx impeccable skills install`) **ne fonctionne pas** en
 4.1.0 : son `downloadFile` ne suit qu'une seule redirection et ne vérifie pas le
 statut de la seconde. Or `impeccable.style/api/download/bundle/universal` en fait

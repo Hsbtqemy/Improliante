@@ -50,6 +50,7 @@ from apps.common.moderation import (
     signaler_modification_apres_publication,
 )
 from apps.common.pdf import RenduPDFIndisponible
+from apps.common.requetes import cle_entiere
 from apps.documents import services as documents_services
 from apps.documents.models import Document, Dossier, EnvoiBureau
 from apps.documents.services import DossierNonVide, EnvoiDejaTraite
@@ -504,10 +505,19 @@ def voir_projet(request, pk):
         messages.error(request, "Votre compte n'est pas rattaché à une fiche membre.")
         return redirect("espace_membre:tableau_de_bord")
     projet = get_object_or_404(Spectacle, pk=pk, porteurs=membre)
+    # Une date appartient à qui l'a créée : le brouillon d'un autre porteur et
+    # les dates internes du bureau ne paraissent pas ici.
+    dates = projet.representations.filter(
+        Q(cree_par=request.user)
+        | Q(
+            statut_moderation=Evenement.StatutModeration.PUBLIE,
+            visibilite__in=[Evenement.Visibilite.PUBLIC, Evenement.Visibilite.MEMBRES],
+        )
+    ).select_related("lieu")
     return render(
         request,
         "espace_membre/projet_detail.html",
-        {"projet": projet},
+        {"projet": projet, **agenda_services.dates_par_periode(dates)},
     )
 
 
@@ -560,7 +570,8 @@ def editer_projet(request, pk):
 @page_d_ecriture
 def creer_evenement(request):
     """Création d'une date par un membre : gardée en brouillon, ou mise en ligne
-    aussitôt (bouton « Publier »)."""
+    aussitôt (bouton « Publier »). Ouverte depuis un spectacle du membre
+    (`?spectacle=<pk>`), elle lui est déjà reliée et y ramène ensuite."""
     membre = _membre_connecte(request)
     if membre is None:
         messages.error(
@@ -568,8 +579,14 @@ def creer_evenement(request):
         )
         return redirect("espace_membre:tableau_de_bord")
 
+    # Anti-IDOR : le spectacle d'un autre est ignoré, sans révéler son titre.
+    spectacle = Spectacle.objects.filter(
+        pk=cle_entiere(request.GET.get("spectacle")), porteurs=membre
+    ).first()
+    evenement = Evenement(spectacle=spectacle, titre=spectacle.titre if spectacle else "")
+
     if request.method == "POST":
-        form = EvenementMembreForm(request.POST, request.FILES, membre=membre)
+        form = EvenementMembreForm(request.POST, request.FILES, instance=evenement, membre=membre)
         if form.is_valid():
             evenement = form.save(commit=False)
             evenement.cree_par = request.user
@@ -580,14 +597,21 @@ def creer_evenement(request):
                 messages.success(request, "Votre date est en ligne.")
             else:
                 messages.success(request, "Brouillon enregistré.")
+            if spectacle is not None:
+                return redirect("espace_membre:voir_projet", pk=spectacle.pk)
             return redirect("espace_membre:voir_evenement", pk=evenement.pk)
     else:
-        form = EvenementMembreForm(membre=membre)
+        form = EvenementMembreForm(instance=evenement, membre=membre)
 
     return render(
         request,
         "espace_membre/evenement_form.html",
-        {"form": form, "evenement": None, "peut_publier": True},
+        {
+            "form": form,
+            "evenement": None,
+            "peut_publier": True,
+            "spectacle_retour": spectacle,
+        },
     )
 
 
@@ -600,10 +624,16 @@ def voir_evenement(request, pk):
         pk=pk,
         cree_par=request.user,
     )
+    membre = _membre_connecte(request)
+    spectacle_du_membre = (
+        membre is not None
+        and evenement.spectacle_id is not None
+        and evenement.spectacle.porteurs.filter(pk=membre.pk).exists()
+    )
     return render(
         request,
         "espace_membre/evenement_detail.html",
-        {"evenement": evenement},
+        {"evenement": evenement, "spectacle_du_membre": spectacle_du_membre},
     )
 
 

@@ -1932,6 +1932,64 @@ def test_bureau_cree_un_evenement_en_brouillon(client, db):
     assert Evenement.objects.get().statut_moderation == Evenement.StatutModeration.BROUILLON
 
 
+def test_bureau_ajoute_une_date_depuis_le_spectacle(client, db):
+    """La date s'ouvre déjà reliée, et l'enregistrement ramène au spectacle."""
+    spectacle = Spectacle.objects.create(titre="La valise")
+    client.force_login(_staff())
+    fiche = f"/bureau/projets/{spectacle.pk}/"
+    ajout = f"/bureau/evenements/nouveau/?spectacle={spectacle.pk}"
+    assert ajout in client.get(fiche).content.decode()
+
+    form = client.get(ajout).context["form"]
+    assert form["spectacle"].value() == spectacle.pk
+    assert form["titre"].value() == "La valise"
+
+    donnees = _donnees_evenement(spectacle=spectacle.pk, action="publier")
+    assert client.post(ajout, donnees).url == fiche
+    date = spectacle.representations.get()
+    assert date.statut_moderation == Evenement.StatutModeration.PUBLIE
+
+    corps = client.get(fiche).content.decode()
+    assert "Théâtre X" in corps
+    edition = f"/bureau/evenements/{date.pk}/?spectacle={spectacle.pk}"
+    assert edition in corps
+    assert client.post(edition, donnees).url == fiche
+    suppression = f"/bureau/evenements/{date.pk}/supprimer/?spectacle={spectacle.pk}"
+    assert suppression in client.get(edition).content.decode()
+    assert client.post(suppression).url == fiche
+
+
+def test_les_porteurs_forment_un_groupe_nomme(client, db):
+    """Une liste de cases n'a pas un contrôle à étiqueter : `for=""` ne nommait rien."""
+    spectacle = Spectacle.objects.create(titre="La valise")
+    client.force_login(_staff())
+    corps = client.get(f"/bureau/projets/{spectacle.pk}/").content.decode()
+    assert 'role="group" aria-labelledby="id_porteurs_libelle"' in corps
+    assert 'id="id_porteurs_libelle"' in corps
+    assert 'for=""' not in corps
+
+
+def test_l_erreur_de_liaison_est_reliee_a_son_champ(client, db):
+    import re
+
+    membre = Membre.objects.create(nom="Petit", prenom="Camille")
+    Utilisateur.objects.create_user("camille", password="x")
+    client.force_login(_staff())
+    corps = client.post(f"/bureau/membres/{membre.pk}/relier-compte/").content.decode()
+    assert 'aria-describedby="id_compte_error"' in corps
+    assert corps.count('id="id_compte_error"') == 1
+    # La page réaffichée garde son repère dans le menu.
+    assert re.search(r'aria-current="page"[^>]*>.{0,200}Membres et cotisations', corps)
+
+
+@pytest.mark.parametrize("valeur", ["abc", "²", "99999", ""])
+def test_nouvelle_date_ignore_un_spectacle_invalide(client, db, valeur):
+    client.force_login(_staff())
+    reponse = client.get("/bureau/evenements/nouveau/", {"spectacle": valeur})
+    assert reponse.status_code == 200
+    assert reponse.context["spectacle_retour"] is None
+
+
 def test_bureau_edite_un_evenement_publie_sans_le_depublier(client, db):
     evenement = Evenement.objects.create(
         titre="Ancien titre",
@@ -3722,3 +3780,129 @@ def test_des_voix_sans_votant_levent_un_avertissement(client, db):
     assert "voix de plus" not in voter(2)
     assert "97 voix de plus" in voter(99)
     assert reunion.resolutions.count() == 2  # un avertissement, pas un refus
+
+
+# --- Accès en ligne : relier un compte, refaire un lien ----------------------
+
+
+def _bureau_elu(username="elu"):
+    """Un membre du bureau ordinaire : le groupe, sans aucun droit technique."""
+    user = Utilisateur.objects.create_user(username, password="x")
+    user.groups.add(Group.objects.get_or_create(name=NOM_GROUPE_BUREAU)[0])
+    return user
+
+
+def _membre_en_attente():
+    from apps.coeur.services import creer_compte_membre
+
+    return creer_compte_membre(first_name="Neo", last_name="Phyte", email="neo@example.org")
+
+
+def test_l_administrateur_relie_sa_propre_fiche(client, db):
+    """Le cas de départ : un compte `createsuperuser`, sans nom ni fiche."""
+    chef = Utilisateur.objects.create_superuser("chef", "", "secret")
+    membre = Membre.objects.create(prenom="Ada", nom="Chef", email="ada@example.org")
+    client.force_login(chef)
+    assert "Relier ce compte" in client.get(f"/bureau/membres/{membre.pk}/").content.decode()
+
+    reponse = client.post(f"/bureau/membres/{membre.pk}/relier-compte/", {"compte": chef.pk})
+
+    assert reponse.status_code == 302
+    membre.refresh_from_db()
+    chef.refresh_from_db()
+    assert membre.user == chef
+    assert (chef.username, chef.first_name, chef.email) == ("chef", "Ada", "ada@example.org")
+    assert chef.check_password("secret") and chef.is_superuser
+    assert client.get("/espace/").status_code == 200
+
+
+def test_relier_reprend_du_compte_ce_que_la_fiche_a_de_vide(client, db, mailoutbox):
+    compte = Utilisateur.objects.create_user("zoe", "zoe@example.org", "x", last_name="Bel")
+    membre = Membre.objects.create(prenom="Zoé")
+    client.force_login(_bureau_elu())
+    client.post(f"/bureau/membres/{membre.pk}/relier-compte/", {"compte": compte.pk})
+    membre.refresh_from_db()
+    compte.refresh_from_db()
+    assert (membre.prenom, membre.nom, membre.email) == ("Zoé", "Bel", "zoe@example.org")
+    assert (compte.first_name, compte.email) == ("Zoé", "zoe@example.org")
+    assert mailoutbox == []
+
+
+def test_le_bureau_ne_relie_pas_un_compte_technique(client, db):
+    chef = Utilisateur.objects.create_superuser("chef", "chef@example.org", "x")
+    technique = _staff("technique")
+    membre = Membre.objects.create(prenom="Pi", nom="Rate", email="pirate@example.org")
+    client.force_login(_bureau_elu())
+    for compte in (chef, technique):
+        reponse = client.post(f"/bureau/membres/{membre.pk}/relier-compte/", {"compte": compte.pk})
+        assert "ne peut pas être relié" in reponse.content.decode()
+        assert f'value="{compte.pk}"' not in reponse.content.decode()
+        membre.refresh_from_db()
+        compte.refresh_from_db()
+        assert membre.user is None
+        assert compte.email != "pirate@example.org"
+
+
+def test_relier_refuse_un_compte_deja_pris_ou_une_fiche_deja_reliee(client, db):
+    pris = _membre("alice")
+    libre = Utilisateur.objects.create_user("libre", password="x")
+    sans_compte = Membre.objects.create(prenom="Sans", nom="Compte")
+    client.force_login(_bureau_elu())
+
+    client.post(f"/bureau/membres/{sans_compte.pk}/relier-compte/", {"compte": pris.pk})
+    sans_compte.refresh_from_db()
+    assert sans_compte.user is None
+
+    client.post(f"/bureau/membres/{pris.membre.pk}/relier-compte/", {"compte": libre.pk})
+    assert Membre.objects.get(pk=pris.membre.pk).user == pris
+
+
+def test_nouveau_lien_marche_et_perime_l_ancien(client, db):
+    from apps.coeur.services import jeton_activation
+
+    membre = _membre_en_attente()
+    ancien = "/activation/{}/{}/".format(*jeton_activation(membre.user))
+    assert client.get(ancien).context["lien_valide"] is True
+    client.force_login(_bureau_elu())
+    fiche = f"/bureau/membres/{membre.pk}/"
+    assert "Nouveau lien d'activation" in client.get(fiche).content.decode()
+
+    reponse = client.post(f"{fiche}nouveau-lien/")
+
+    assert client.get(ancien).context["lien_valide"] is False
+    assert client.get(reponse.context["lien_activation"]).context["lien_valide"] is True
+    # « Enregistrer », depuis cette page, enregistre la fiche et ne refait pas un lien.
+    assert f'action="{fiche}"' in reponse.content.decode()
+
+
+def test_pas_de_nouveau_lien_pour_un_compte_deja_active(client, db):
+    """Sinon le bureau remplacerait le mot de passe d'un membre et lirait son espace."""
+    membre = _membre("alice").membre
+    client.force_login(_bureau_elu())
+    fiche = f"/bureau/membres/{membre.pk}/"
+    assert "Nouveau lien d'activation" not in client.get(fiche).content.decode()
+    assert client.post(f"{fiche}nouveau-lien/").status_code == 302
+    assert Utilisateur.objects.get(username="alice").check_password("x")
+
+
+@pytest.mark.parametrize("droit", ["is_superuser", "is_staff"])
+def test_pas_de_nouveau_lien_vers_un_compte_technique(client, db, droit):
+    membre = _membre_en_attente()
+    Utilisateur.objects.filter(pk=membre.user_id).update(**{droit: True})
+    fiche = f"/bureau/membres/{membre.pk}/"
+    client.force_login(_bureau_elu())
+    assert "Nouveau lien d'activation" not in client.get(fiche).content.decode()
+    assert client.post(f"{fiche}nouveau-lien/").status_code == 302  # refusé, aucun lien
+
+    client.force_login(Utilisateur.objects.create_superuser("chef", "", "x"))
+    assert client.post(f"{fiche}nouveau-lien/").context["lien_activation"]
+
+
+def test_relier_et_refaire_un_lien_reserves_au_bureau_et_en_post(client, db):
+    membre = _membre_en_attente()
+    for geste in ("nouveau-lien", "relier-compte"):
+        url = f"/bureau/membres/{membre.pk}/{geste}/"
+        client.force_login(_bureau_elu(f"elu-{geste}"))
+        assert client.get(url).status_code == 405
+        client.force_login(_membre(f"lambda-{geste}"))
+        assert client.post(url).status_code == 403

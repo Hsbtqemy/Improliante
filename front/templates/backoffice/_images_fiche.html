@@ -16,12 +16,7 @@ les cases `name="supprimer_image"` (lues par `appliquer_images`).
     </p>
   {% endif %}
   {% for champ in form.champ_affiche %}
-    <p class="champ">
-      <label for="{{ champ.id_for_label }}">{{ champ.label }}</label>
-      {{ champ }}
-      {% if champ.help_text %}<span class="champ__aide" id="{{ champ.auto_id }}_helptext">{{ champ.help_text }}</span>{% endif %}
-      {% for erreur in champ.errors %}<span class="champ__erreur" role="alert">{{ erreur }}</span>{% endfor %}
-    </p>
+    {% include "_champ.html" with field=champ %}
   {% endfor %}
 
   <h2>Galerie</h2>
@@ -40,11 +35,6 @@ les cases `name="supprimer_image"` (lues par `appliquer_images`).
     <p class="champ__aide">Aucune image dans la galerie pour l'instant.</p>
   {% endif %}
   {% for champ in form.champ_galerie %}
-    <p class="champ">
-      <label for="{{ champ.id_for_label }}">{{ champ.label }}</label>
-      {{ champ }}
-      {% if champ.help_text %}<span class="champ__aide" id="{{ champ.auto_id }}_helptext">{{ champ.help_text }}</span>{% endif %}
-      {% for erreur in champ.errors %}<span class="champ__erreur" role="alert">{{ erreur }}</span>{% endfor %}
-    </p>
+    {% include "_champ.html" with field=champ %}
   {% endfor %}
 </fieldset>

@@ -1278,6 +1278,7 @@ _PAIRES_AA = [
     # que rien ne mesurait, sur les dix-huit palettes et dans les deux modes. Un
     # bouton neutralisé reste à LIRE — il dit pourquoi on ne peut pas cliquer —
     # donc il tient le même seuil que le texte courant, pas celui d'un ornement.
+    ("erreur sur carte", "--erreur", "--surface", None, 4.5),
     ("texte sur bouton neutralisé", "--couleur-texte", "--surface-alt", None, 4.5),
 ]
 

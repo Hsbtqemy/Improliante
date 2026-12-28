@@ -146,6 +146,7 @@ from .forms import (
     PresenceForm,
     ProjetBureauForm,
     RecuFiscalForm,
+    RelierCompteForm,
     ResolutionForm,
     ReunionForm,
     SaisonForm,
@@ -690,6 +691,19 @@ def editer_membre(request, pk):
         coeur_services.aligner_brouillon_apres_saisie(membre, contenu_avant)
         messages.success(request, "Fiche mise à jour.")
         return redirect("backoffice:liste_membres")
+    return _page_fiche_membre(request, membre, form)
+
+
+def _page_fiche_membre(request, membre, form=None, **contexte):
+    """La fiche d'une personne et son accès en ligne, commune aux gestes qui y restent."""
+    par = request.user
+    if form is None:
+        form = MembreForm(
+            instance=membre,
+            edition=True,
+            email_reserve=coeur_services.email_reserve(membre, par),
+        )
+    contexte.setdefault("relier_form", None if membre.a_un_compte else RelierCompteForm(par=par))
     return render(
         request,
         "backoffice/membre_form.html",
@@ -697,6 +711,8 @@ def editer_membre(request, pk):
             "form": form,
             "membre": membre,
             "brouillon_en_attente": coeur_services.brouillon_en_attente(membre),
+            "peut_refaire_lien": coeur_services.peut_refaire_lien(membre, par),
+            **contexte,
         },
     )
 
@@ -739,12 +755,43 @@ def ouvrir_acces_membre(request, pk):
             request,
             f"Accès ouvert pour {membre}. Transmettez-lui le lien d'activation ci-dessous.",
         )
-    form = MembreForm(instance=membre, edition=True)
-    return render(
+    return _page_fiche_membre(request, membre, lien_activation=lien_activation)
+
+
+@bureau_requis
+@require_POST
+def refaire_lien_membre(request, pk):
+    """Refait le lien d'activation d'une personne qui n'a pas encore activé son compte."""
+    membre = get_object_or_404(Membre.objects.select_related("user"), pk=pk)
+    try:
+        uidb64, token = coeur_services.refaire_lien_activation(membre, par=request.user)
+    except coeur_services.NouveauLienImpossible as exc:
+        messages.error(request, str(exc))
+        return redirect("backoffice:editer_membre", pk=membre.pk)
+    return _page_fiche_membre(
         request,
-        "backoffice/membre_form.html",
-        {"form": form, "membre": membre, "lien_activation": lien_activation},
+        membre,
+        lien_activation=_lien_activation(request, uidb64, token),
+        lien_refait=True,
     )
+
+
+@bureau_requis
+@require_POST
+def relier_compte_membre(request, pk):
+    """Relie la fiche d'une personne au compte de connexion qu'elle a déjà."""
+    membre = get_object_or_404(Membre, pk=pk)
+    form = RelierCompteForm(request.POST, par=request.user)
+    if not form.is_valid():
+        return _page_fiche_membre(request, membre, relier_form=form)
+    compte = form.cleaned_data["compte"]
+    try:
+        coeur_services.relier_compte(membre, compte, par=request.user)
+    except coeur_services.LiaisonCompteImpossible as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, f"Fiche de {membre} reliée au compte « {compte.username} ».")
+    return redirect("backoffice:editer_membre", pk=membre.pk)
 
 
 @bureau_requis
@@ -849,14 +896,25 @@ def _appliquer_decision(request, fiche, *, libelle: str) -> None:
 
 
 def _editer_fiche_programmation(
-    request, *, fiche, form_cls, formset_cls, service, gabarit, url_edit, renumeroter=False
+    request,
+    *,
+    fiche,
+    form_cls,
+    formset_cls,
+    service,
+    gabarit,
+    url_edit,
+    renumeroter=False,
+    spectacle_retour=None,
+    contexte=None,
 ):
     """Création/édition bureau d'une fiche à modération (événement ou projet).
 
     En-tête (form) + images (`appliquer_images`) + intervenants/distribution
     (formset inline). Publication pilotée par le bouton : « publier » →
     `publier(...)` ; « brouillon » → statut brouillon ; en édition sans bouton,
-    on conserve le statut courant."""
+    on conserve le statut courant. `spectacle_retour` : la date a été ouverte
+    depuis ce spectacle, on y revient après l'enregistrement."""
     form = form_cls(request.POST or None, request.FILES or None, instance=fiche)
     formset = formset_cls(request.POST or None, instance=fiche, prefix="lignes")
     if request.method == "POST" and form.is_valid() and formset.is_valid():
@@ -876,11 +934,27 @@ def _editer_fiche_programmation(
             if renumeroter:
                 _renumeroter_lignes(formset)
             appliquer_images(objet, form, request, service)
+        if spectacle_retour is not None:
+            messages.success(request, "Date enregistrée.")
+            return redirect("backoffice:editer_projet", pk=spectacle_retour.pk)
         messages.success(request, "Fiche enregistrée.")
         return redirect(url_edit, pk=objet.pk)
     return render(
-        request, gabarit, {"form": form, "formset": formset, "fiche": fiche if fiche.pk else None}
+        request,
+        gabarit,
+        {
+            "form": form,
+            "formset": formset,
+            "fiche": fiche if fiche.pk else None,
+            "spectacle_retour": spectacle_retour,
+            **(contexte or {}),
+        },
     )
+
+
+def _spectacle_d_origine(request):
+    """Le spectacle depuis lequel la date est ouverte (`?spectacle=<pk>`), ou `None`."""
+    return Spectacle.objects.filter(pk=cle_entiere(request.GET.get("spectacle"))).first()
 
 
 _TRIS_EVENEMENTS = {"titre": ["titre"], "date": ["date_debut"]}
@@ -919,14 +993,17 @@ def liste_evenements(request):
 
 @bureau_requis
 def creer_evenement(request):
+    """Nouvelle date ; ouverte depuis un spectacle, elle lui est déjà reliée."""
+    spectacle = _spectacle_d_origine(request)
     return _editer_fiche_programmation(
         request,
-        fiche=Evenement(),
+        fiche=Evenement(spectacle=spectacle, titre=spectacle.titre if spectacle else ""),
         form_cls=EvenementBureauForm,
         formset_cls=InterventionFormSet,
         service=agenda_services,
         gabarit="backoffice/evenement_form.html",
         url_edit="backoffice:editer_evenement",
+        spectacle_retour=spectacle,
     )
 
 
@@ -940,6 +1017,7 @@ def editer_evenement(request, pk):
         service=agenda_services,
         gabarit="backoffice/evenement_form.html",
         url_edit="backoffice:editer_evenement",
+        spectacle_retour=_spectacle_d_origine(request),
     )
 
 
@@ -949,6 +1027,9 @@ def supprimer_evenement(request, pk):
     evenement = get_object_or_404(Evenement, pk=pk)
     evenement.delete()
     messages.success(request, "Date supprimée.")
+    spectacle = _spectacle_d_origine(request)
+    if spectacle is not None:
+        return redirect("backoffice:editer_projet", pk=spectacle.pk)
     return redirect("backoffice:liste_evenements")
 
 
@@ -1009,15 +1090,17 @@ def creer_projet(request):
 
 @bureau_requis
 def editer_projet(request, pk):
+    projet = get_object_or_404(Spectacle, pk=pk)
     return _editer_fiche_programmation(
         request,
-        fiche=get_object_or_404(Spectacle, pk=pk),
+        fiche=projet,
         form_cls=ProjetBureauForm,
         formset_cls=LigneDistributionFormSet,
         service=spectacles_services,
         gabarit="backoffice/projet_form.html",
         url_edit="backoffice:editer_projet",
         renumeroter=True,
+        contexte=agenda_services.dates_par_periode(projet.representations.select_related("lieu")),
     )
 
 

@@ -22,6 +22,7 @@ from apps.coeur.models import (
     Signataire,
     Utilisateur,
 )
+from apps.coeur.services import comptes_a_relier
 from apps.common.fiches import ImagesFicheFormMixin
 from apps.facturation.models import (
     Client,
@@ -629,6 +630,33 @@ class MembreForm(forms.ModelForm):
             elif Utilisateur.objects.filter(username__iexact=email).exists():
                 self.add_error("email", "Un compte existe déjà avec cet e-mail.")
         return donnees
+
+
+class CompteChoiceField(forms.ModelChoiceField):
+    """Comptes nommés par la personne ET l'identifiant : l'un sans l'autre
+    laisserait choisir le mauvais."""
+
+    def label_from_instance(self, compte) -> str:
+        nom = compte.get_full_name()
+        return f"{nom} ({compte.username})" if nom else compte.username
+
+
+class RelierCompteForm(forms.Form):
+    """Relie une fiche à un compte existant qui n'en a pas."""
+
+    compte = CompteChoiceField(
+        label="Compte existant",
+        queryset=Utilisateur.objects.none(),
+        empty_label="Choisir un compte…",
+        error_messages={
+            "required": "Choisissez un compte.",
+            "invalid_choice": "Ce compte ne peut pas être relié à une fiche.",
+        },
+    )
+
+    def __init__(self, *args, par, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["compte"].queryset = comptes_a_relier(par)
 
 
 class MembreRapideForm(forms.ModelForm):

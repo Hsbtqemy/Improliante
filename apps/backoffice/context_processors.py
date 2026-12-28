@@ -57,6 +57,8 @@ SECTIONS = {
             "creer_membre",
             "editer_membre",
             "ouvrir_acces_membre",
+            "refaire_lien_membre",
+            "relier_compte_membre",
             "liste_adhesions",
             "creer_adhesion",
             "editer_adhesion",
