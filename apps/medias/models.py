@@ -114,6 +114,11 @@ class Media(models.Model):
         """
         return bool(self.image)
 
+    @property
+    def est_paysage(self) -> bool:
+        """Vrai si l'image est plus large que haute (faux si dimensions inconnues)."""
+        return bool(self.largeur and self.hauteur and self.largeur > self.hauteur)
+
     @classmethod
     def from_db(cls, db, field_names, values):
         """Mémorise le fichier TEL QU'IL EST EN BASE.

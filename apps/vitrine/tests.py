@@ -1423,6 +1423,47 @@ def test_chaque_image_de_media_a_une_hauteur_en_css():
     assert not sans_hauteur, f"hauteur laissée à l'attribut HTML : {sans_hauteur}"
 
 
+def test_une_affiche_en_largeur_n_est_jamais_rognee(client, db):
+    """Une affiche paysage prenait le cadre 3/4 des affiches en hauteur : titre
+    et texte coupés. Elle a sa propre forme, dans les cartes et dans l'agenda."""
+    from io import BytesIO
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image
+
+    def spectacle(titre, taille):
+        tampon = BytesIO()
+        Image.new("RGB", taille).save(tampon, "JPEG")
+        return Spectacle.objects.create(
+            titre=titre,
+            statut_moderation=Spectacle.StatutModeration.PUBLIE,
+            statut_projet=Spectacle.StatutProjet.A_L_AFFICHE,
+            affiche=Media.objects.create(
+                fichier=SimpleUploadedFile(f"{titre}.jpg", tampon.getvalue()), alt=titre
+            ),
+        )
+
+    paysage = spectacle("EnLargeur", (1400, 1000))
+    spectacle("EnHauteur", (750, 1000))
+    Evenement.objects.create(
+        titre="DateEnLargeur",
+        spectacle=paysage,
+        date_debut=timezone.now() + timedelta(days=3),
+        visibilite=Evenement.Visibilite.PUBLIC,
+        statut_moderation=Evenement.StatutModeration.PUBLIE,
+    )
+
+    cartes = client.get("/spectacles/").content.decode().split('<li class="affiche-carte')[1:]
+    en_largeur = {
+        titre: carte.startswith(" affiche-carte--paysage")
+        for titre in ("EnLargeur", "EnHauteur")
+        for carte in cartes
+        if f">{titre}</a>" in carte
+    }
+    assert en_largeur == {"EnLargeur": True, "EnHauteur": False}
+    assert 'class="agenda-carte__affiche--paysage"' in client.get("/agenda/").content.decode()
+
+
 # --- Présentation de l'association ------------------------------------------
 #
 # L'accroche et la présentation vivaient en dur dans deux gabarits : le bureau

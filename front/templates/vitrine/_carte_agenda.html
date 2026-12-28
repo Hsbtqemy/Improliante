@@ -13,7 +13,11 @@
 <li class="agenda-carte{% if sans_affiche %} agenda-carte--texte{% endif %}">
   {% if not sans_affiche %}{% with affiche=e.affiche_publique %}
     {% if affiche %}
-      {% include "_image.html" with media=affiche classe="agenda-carte__affiche" tailles="8rem" decoratif=1 %}
+      {% if affiche.est_paysage %}
+        {% include "_image.html" with media=affiche classe="agenda-carte__affiche--paysage" tailles="8rem" decoratif=1 %}
+      {% else %}
+        {% include "_image.html" with media=affiche classe="agenda-carte__affiche" tailles="8rem" decoratif=1 %}
+      {% endif %}
     {% else %}
       <span class="agenda-carte__aplat" aria-hidden="true"></span>
     {% endif %}
