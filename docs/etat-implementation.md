@@ -137,7 +137,9 @@ numérotée → PDF ; **aperçu** ; **avoir**), **cotisations & reçus** (onglet
 **adhésions** — par saison + statut + montants, personne choisie ou **créée à
 la volée**, avec ou sans compte — et **reçus fiscaux** Cerfa),
 **membres** (fiches ; création avec accès en ligne optionnel ; **ouverture
-d'accès** a posteriori), **fichiers transmis** (agrégat en lecture des dossiers
+d'accès** a posteriori, **nouveau lien** tant que le compte n'est pas activé,
+**liaison** à un compte existant sans fiche ; les comptes techniques restent
+réservés aux superutilisateurs), **fichiers transmis** (agrégat en lecture des dossiers
 que les membres marquent « transmis au bureau » ; la gestion documentaire
 officielle est passée dans la branche **Association** de l'écran « Documents »),
 **budget** (mouvements + bilan par catégorie + export Excel ; l'écran Bilan porte
@@ -181,7 +183,8 @@ orchestrent et rendent le retour utilisateur). Points d'entrée notables :
   (chiffres du hub Finances). Facturation : `apps/facturation/services.py::resume_facturation`.
 - `apps/coeur/services.py` : `creer_membre` (fiche seule, sans compte),
   `ouvrir_compte` (crée l'`Utilisateur` + lien d'activation), `synchroniser_compte`
-  (recopie l'identité vers le compte sans toucher l'identifiant), `creer_compte_membre`
+  (recopie l'identité vers le compte sans toucher l'identifiant), `relier_compte`
+  et `refaire_lien_activation` (gardés par `compte_reserve`), `creer_compte_membre`
   (raccourci fiche + accès).
 - `apps/gouvernance/services.py` : `figer_les_regles` (seuils du jour, à la
   clôture) et `contenu_scelle` (le contenu d'une séance close ne se réécrit plus,

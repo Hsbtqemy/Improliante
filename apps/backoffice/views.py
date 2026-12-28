@@ -146,6 +146,7 @@ from .forms import (
     PresenceForm,
     ProjetBureauForm,
     RecuFiscalForm,
+    RelierCompteForm,
     ResolutionForm,
     ReunionForm,
     SaisonForm,
@@ -690,6 +691,19 @@ def editer_membre(request, pk):
         coeur_services.aligner_brouillon_apres_saisie(membre, contenu_avant)
         messages.success(request, "Fiche mise à jour.")
         return redirect("backoffice:liste_membres")
+    return _page_fiche_membre(request, membre, form)
+
+
+def _page_fiche_membre(request, membre, form=None, **contexte):
+    """La fiche d'une personne et son accès en ligne, commune aux gestes qui y restent."""
+    par = request.user
+    if form is None:
+        form = MembreForm(
+            instance=membre,
+            edition=True,
+            email_reserve=coeur_services.email_reserve(membre, par),
+        )
+    contexte.setdefault("relier_form", None if membre.a_un_compte else RelierCompteForm(par=par))
     return render(
         request,
         "backoffice/membre_form.html",
@@ -697,6 +711,8 @@ def editer_membre(request, pk):
             "form": form,
             "membre": membre,
             "brouillon_en_attente": coeur_services.brouillon_en_attente(membre),
+            "peut_refaire_lien": coeur_services.peut_refaire_lien(membre, par),
+            **contexte,
         },
     )
 
@@ -739,12 +755,43 @@ def ouvrir_acces_membre(request, pk):
             request,
             f"Accès ouvert pour {membre}. Transmettez-lui le lien d'activation ci-dessous.",
         )
-    form = MembreForm(instance=membre, edition=True)
-    return render(
+    return _page_fiche_membre(request, membre, lien_activation=lien_activation)
+
+
+@bureau_requis
+@require_POST
+def refaire_lien_membre(request, pk):
+    """Refait le lien d'activation d'une personne qui n'a pas encore activé son compte."""
+    membre = get_object_or_404(Membre.objects.select_related("user"), pk=pk)
+    try:
+        uidb64, token = coeur_services.refaire_lien_activation(membre, par=request.user)
+    except coeur_services.NouveauLienImpossible as exc:
+        messages.error(request, str(exc))
+        return redirect("backoffice:editer_membre", pk=membre.pk)
+    return _page_fiche_membre(
         request,
-        "backoffice/membre_form.html",
-        {"form": form, "membre": membre, "lien_activation": lien_activation},
+        membre,
+        lien_activation=_lien_activation(request, uidb64, token),
+        lien_refait=True,
     )
+
+
+@bureau_requis
+@require_POST
+def relier_compte_membre(request, pk):
+    """Relie la fiche d'une personne au compte de connexion qu'elle a déjà."""
+    membre = get_object_or_404(Membre, pk=pk)
+    form = RelierCompteForm(request.POST, par=request.user)
+    if not form.is_valid():
+        return _page_fiche_membre(request, membre, relier_form=form)
+    compte = form.cleaned_data["compte"]
+    try:
+        coeur_services.relier_compte(membre, compte, par=request.user)
+    except coeur_services.LiaisonCompteImpossible as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, f"Fiche de {membre} reliée au compte « {compte.username} ».")
+    return redirect("backoffice:editer_membre", pk=membre.pk)
 
 
 @bureau_requis

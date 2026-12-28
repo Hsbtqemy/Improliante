@@ -43,6 +43,16 @@ urlpatterns = [
         name="ouvrir_acces_membre",
     ),
     path(
+        "bureau/membres/<int:pk>/nouveau-lien/",
+        views.refaire_lien_membre,
+        name="refaire_lien_membre",
+    ),
+    path(
+        "bureau/membres/<int:pk>/relier-compte/",
+        views.relier_compte_membre,
+        name="relier_compte_membre",
+    ),
+    path(
         "bureau/membres/<int:pk>/visibilite/",
         views.basculer_visibilite_membre,
         name="basculer_visibilite_membre",
