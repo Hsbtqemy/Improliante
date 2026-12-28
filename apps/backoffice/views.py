@@ -1027,6 +1027,9 @@ def supprimer_evenement(request, pk):
     evenement = get_object_or_404(Evenement, pk=pk)
     evenement.delete()
     messages.success(request, "Date supprimée.")
+    spectacle = _spectacle_d_origine(request)
+    if spectacle is not None:
+        return redirect("backoffice:editer_projet", pk=spectacle.pk)
     return redirect("backoffice:liste_evenements")
 
 
@@ -1097,7 +1100,7 @@ def editer_projet(request, pk):
         gabarit="backoffice/projet_form.html",
         url_edit="backoffice:editer_projet",
         renumeroter=True,
-        contexte={"dates": projet.representations.select_related("lieu").order_by("date_debut")},
+        contexte=agenda_services.dates_par_periode(projet.representations.select_related("lieu")),
     )
 
 

@@ -1,0 +1,22 @@
+{% comment %}
+Une date dans `_dates_spectacle.html`. Côté membre, seule une date qu'on a créée
+s'ouvre ; les autres disent pourquoi elles n'ont pas de lien.
+{% endcomment %}
+{% firstof date.lieu_texte date.lieu.nom as lieu_nom %}
+<li class="carte-projet">
+  <h3 class="carte-projet__titre">
+    {% if bureau %}
+      <a href="{% url 'backoffice:editer_evenement' date.pk %}?spectacle={{ spectacle.pk }}">{{ date.date_debut|date:"l j F Y à G\hi" }}</a>
+    {% elif date.cree_par_id == user.pk %}
+      <a href="{% url 'espace_membre:voir_evenement' pk=date.pk %}">{{ date.date_debut|date:"l j F Y à G\hi" }}</a>
+    {% else %}
+      {{ date.date_debut|date:"l j F Y à G\hi" }}
+    {% endif %}
+  </h3>
+  <p class="carte-projet__meta">
+    <span class="badge badge--{{ date.statut_moderation }}">{% if bureau %}{{ date.get_statut_moderation_display }}{% else %}{{ date.etat_pour_auteur }}{% endif %}</span>
+    {% if lieu_nom %}· {{ lieu_nom }}{% endif %}
+    {% if date.titre != spectacle.titre %}· {{ date.titre }}{% endif %}
+    {% if not bureau and date.cree_par_id != user.pk %}· ajoutée par une autre personne{% endif %}
+  </p>
+</li>

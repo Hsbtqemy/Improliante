@@ -184,3 +184,14 @@ def prochaines_participations(membre, *, maintenant=None):
         )
         .order_by("evenement__date_debut")
     )
+
+
+def dates_par_periode(dates) -> dict:
+    """Range les dates d'un spectacle : à venir (la prochaine d'abord), puis passées
+    (la dernière d'abord). Une date qui dure n'est passée qu'une fois finie."""
+    maintenant = timezone.now()
+    a_venir, passees = [], []
+    for date in dates.order_by("date_debut"):
+        fin = date.date_fin or date.date_debut
+        (passees if fin < maintenant else a_venir).append(date)
+    return {"dates_a_venir": a_venir, "dates_passees": passees[::-1]}

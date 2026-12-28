@@ -507,21 +507,17 @@ def voir_projet(request, pk):
     projet = get_object_or_404(Spectacle, pk=pk, porteurs=membre)
     # Une date appartient à qui l'a créée : le brouillon d'un autre porteur et
     # les dates internes du bureau ne paraissent pas ici.
-    dates = (
-        projet.representations.filter(
-            Q(cree_par=request.user)
-            | Q(
-                statut_moderation=Evenement.StatutModeration.PUBLIE,
-                visibilite__in=[Evenement.Visibilite.PUBLIC, Evenement.Visibilite.MEMBRES],
-            )
+    dates = projet.representations.filter(
+        Q(cree_par=request.user)
+        | Q(
+            statut_moderation=Evenement.StatutModeration.PUBLIE,
+            visibilite__in=[Evenement.Visibilite.PUBLIC, Evenement.Visibilite.MEMBRES],
         )
-        .select_related("lieu")
-        .order_by("date_debut")
-    )
+    ).select_related("lieu")
     return render(
         request,
         "espace_membre/projet_detail.html",
-        {"projet": projet, "dates": dates},
+        {"projet": projet, **agenda_services.dates_par_periode(dates)},
     )
 
 

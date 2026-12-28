@@ -25,6 +25,8 @@
   --couleur-primaire: #a01f3c; /* bordeaux vif, contraste AA sur blanc */
   --couleur-primaire-vif: #c62a4a; /* survols / éclats */
   --couleur-primaire-clair: #fbe7ec;
+  --erreur: #b3261e; /* texte et bordures d'erreur */
+  --succes: #1f7a3d;
   --accent: #ffb703; /* ambre — énergie (texte foncé au-dessus) */
   --couleur-lien: #a01f3c;
   --couleur-muet: #5c5560;
@@ -936,7 +938,9 @@ h3 {
   transition: transform 0.15s ease, background 0.15s ease;
 }
 .lien-bouton:hover {
-  background: var(--couleur-primaire-vif);
+  /* Foncer, jamais éclaircir : le libellé est blanc, le contraste ne peut
+     qu'augmenter. L'éclat de la palette le faisait tomber à 3,9 sous AA. */
+  background: color-mix(in srgb, var(--couleur-primaire) 85%, #000);
   transform: translateY(-2px);
   opacity: 1;
 }
@@ -1799,7 +1803,8 @@ th.montant {
 .formulaire:has([data-formset-lignes]) > .champ {
   max-width: 40rem;
 }
-.champ label {
+.champ label,
+.champ__libelle {
   display: block;
   font-weight: 600;
   margin-bottom: 0.25rem;
@@ -1830,6 +1835,7 @@ th.montant {
   accent-color: var(--couleur-primaire);
 }
 .formulaire textarea {
+  font-family: inherit; /* sinon chasse fixe, comme du code */
   min-height: 8rem;
 }
 .formulaire input:focus,
@@ -1851,12 +1857,12 @@ th.montant {
 .champ:has(.champ__erreur) input,
 .champ:has(.champ__erreur) textarea,
 .champ:has(.champ__erreur) select {
-  border-color: #c22f3e;
+  border-color: var(--erreur);
 }
 .champ:has(.champ__erreur) input:focus,
 .champ:has(.champ__erreur) textarea:focus,
 .champ:has(.champ__erreur) select:focus {
-  box-shadow: 0 0 0 3px color-mix(in srgb, #c22f3e 22%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--erreur) 22%, transparent);
 }
 .champ--case {
   display: flex;
@@ -1871,6 +1877,15 @@ th.montant {
 .champ--case label {
   font-weight: 400;
   margin: 0;
+}
+/* Liste de cases : chaque ligne est une cible entière, pas la seule case. */
+.champ--cases label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  margin: 0;
+  font-weight: 400;
 }
 /* Rendue par `_champ.html`, la case suit son libellé dans la page : on la
    replace devant, l'aide et les erreurs passant à la ligne. */
@@ -1897,7 +1912,7 @@ th.montant {
 .champ__erreur {
   display: block;
   margin-top: 0.25rem;
-  color: #b3261e;
+  color: var(--erreur);
   font-size: 0.9rem;
 }
 .champ__aide {
@@ -1907,7 +1922,7 @@ th.montant {
 }
 .erreurs {
   margin-block: 1rem;
-  color: #b3261e;
+  color: var(--erreur);
 }
 .pot-de-miel {
   display: none;
@@ -2018,6 +2033,8 @@ html.sombre {
   --surface-alt: #1b1620;
   --canvas: #100c13;
   --couleur-primaire-clair: #2a1e24;
+  --erreur: #ff9a91; /* le rouge du mode clair tombait à 2,6 sur ces surfaces */
+  --succes: #5fc484;
   --couleur-lien: #f0a0b4; /* rose clair : bordeaux lisible sur fond sombre */
   --ombre: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 24px rgba(0, 0, 0, 0.5);
   --ombre-forte: 0 8px 24px rgba(0, 0, 0, 0.6);
@@ -2071,11 +2088,14 @@ html.anim-reduites * {
   border-left: 4px solid var(--couleur-muet);
   background: var(--couleur-primaire-clair);
 }
+/* La teinte suit le sens, pas la palette : une réussite s'affichait sur fond rose. */
 .message--success {
-  border-left-color: #1f7a3d;
+  border-left-color: var(--succes);
+  background: color-mix(in srgb, var(--succes) 12%, var(--surface));
 }
 .message--error {
-  border-left-color: #b3261e;
+  border-left-color: var(--erreur);
+  background: color-mix(in srgb, var(--erreur) 10%, var(--surface));
 }
 
 /* Espace membre : actions, projets, badges de statut */
@@ -2629,7 +2649,19 @@ a.tuile:hover {
 }
 .ajout > summary:hover,
 .ajout > summary:focus-visible {
-  color: var(--couleur-primaire-vif);
+  text-decoration: underline;
+}
+/* Contenu replié, et non formulaire d'ajout : le triangle dit qu'il s'ouvre. */
+.ajout--repli > summary {
+  padding-block: 0.65rem;
+}
+.ajout--repli > summary::before {
+  content: "▸ ";
+  content: "▸ " / "";
+}
+.ajout--repli[open] > summary::before {
+  content: "▾ ";
+  content: "▾ " / "";
 }
 .ajout[open] > summary {
   margin-bottom: 0.6rem;
@@ -3233,6 +3265,9 @@ summary.lien-bouton::-webkit-details-marker {
 /* Champ affichant un lien à copier (ex. lien d'activation d'un compte) */
 .champ-lien {
   width: 100%;
+  min-height: 2.75rem;
+  color: var(--couleur-texte);
+  background: var(--surface);
   padding: 0.5rem;
   font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
   font-size: 0.9rem;

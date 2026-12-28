@@ -11,7 +11,7 @@
   {% endif %}
   <header class="page-tete">
     <span class="page-tete__eyebrow">Gestion</span>
-    <h1>{% if fiche %}Modifier la date{% else %}Nouvelle date{% endif %}</h1>
+    <h1>{% if fiche %}Modifier « {{ fiche.titre }} »{% else %}Nouvelle date{% endif %}</h1>
     {% if fiche %}
       <p class="page-tete__sous">
         Statut : <span class="badge badge--{{ fiche.statut_moderation }}">{{ fiche.get_statut_moderation_display }}</span>
@@ -24,12 +24,7 @@
     {% if form.non_field_errors %}<div class="erreurs" role="alert">{{ form.non_field_errors }}</div>{% endif %}
 
     {% for field in form.champs_descriptifs %}
-      <p class="champ">
-        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-        {{ field }}
-        {% if field.help_text %}<span class="champ__aide" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</span>{% endif %}
-        {% for erreur in field.errors %}<span class="champ__erreur" role="alert">{{ erreur }}</span>{% endfor %}
-      </p>
+      {% include "_champ.html" %}
     {% endfor %}
 
     {% include "backoffice/_images_fiche.html" %}
@@ -60,7 +55,7 @@
 
     <section class="bloc-secondaire" aria-labelledby="t-suppr">
       <h2 id="t-suppr">Supprimer</h2>
-      <form method="post" action="{% url 'backoffice:supprimer_evenement' fiche.pk %}" onsubmit="return confirm('Supprimer définitivement cette date ?');">
+      <form method="post" action="{% url 'backoffice:supprimer_evenement' fiche.pk %}{% if spectacle_retour %}?spectacle={{ spectacle_retour.pk }}{% endif %}" onsubmit="return confirm('Supprimer définitivement cette date ?');">
         {% csrf_token %}
         <button type="submit" class="lien-bouton lien-bouton--discret">Supprimer la date</button>
       </form>

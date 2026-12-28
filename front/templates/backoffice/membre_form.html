@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 
-{% block title %}{% if membre %}Modifier une fiche{% else %}Nouveau membre{% endif %} — Gestion{% endblock %}
+{% block title %}{% if membre %}Fiche de {{ membre }}{% else %}Nouveau membre{% endif %} — Gestion{% endblock %}
 
 {% block contenu %}
   <p><a href="{% url 'backoffice:liste_membres' %}">← Membres</a></p>
   <header class="page-tete">
     <span class="page-tete__eyebrow">Gestion</span>
-    <h1>{% if membre %}Modifier la fiche{% else %}Nouveau membre{% endif %}</h1>
+    <h1>{% if membre %}Fiche de {{ membre }}{% else %}Nouveau membre{% endif %}</h1>
     {% if not membre %}
       <p class="page-tete__sous">
         Crée la fiche d'une personne (adhérent ou membre). L'accès en ligne est
@@ -72,16 +72,7 @@
     {% endif %}
 
     {% for field in form %}
-      <p class="champ">
-        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-        {{ field }}
-        {% if field.help_text %}
-          <span class="champ__aide" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</span>
-        {% endif %}
-        {% for erreur in field.errors %}
-          <span class="champ__erreur" role="alert">{{ erreur }}</span>
-        {% endfor %}
-      </p>
+      {% include "_champ.html" %}
     {% endfor %}
 
     <div class="formulaire__actions">
@@ -109,13 +100,7 @@
         <form method="post" class="formulaire" novalidate
               action="{% url 'backoffice:relier_compte_membre' membre.pk %}">
           {% csrf_token %}
-          <p class="champ">
-            <label for="{{ relier_form.compte.id_for_label }}">{{ relier_form.compte.label }}</label>
-            {{ relier_form.compte }}
-            {% for erreur in relier_form.compte.errors %}
-              <span class="champ__erreur" role="alert">{{ erreur }}</span>
-            {% endfor %}
-          </p>
+          {% include "_champ.html" with field=relier_form.compte %}
           <button type="submit" class="lien-bouton">Relier ce compte</button>
         </form>
       {% endif %}

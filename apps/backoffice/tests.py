@@ -1954,6 +1954,32 @@ def test_bureau_ajoute_une_date_depuis_le_spectacle(client, db):
     edition = f"/bureau/evenements/{date.pk}/?spectacle={spectacle.pk}"
     assert edition in corps
     assert client.post(edition, donnees).url == fiche
+    suppression = f"/bureau/evenements/{date.pk}/supprimer/?spectacle={spectacle.pk}"
+    assert suppression in client.get(edition).content.decode()
+    assert client.post(suppression).url == fiche
+
+
+def test_les_porteurs_forment_un_groupe_nomme(client, db):
+    """Une liste de cases n'a pas un contrôle à étiqueter : `for=""` ne nommait rien."""
+    spectacle = Spectacle.objects.create(titre="La valise")
+    client.force_login(_staff())
+    corps = client.get(f"/bureau/projets/{spectacle.pk}/").content.decode()
+    assert 'role="group" aria-labelledby="id_porteurs_libelle"' in corps
+    assert 'id="id_porteurs_libelle"' in corps
+    assert 'for=""' not in corps
+
+
+def test_l_erreur_de_liaison_est_reliee_a_son_champ(client, db):
+    import re
+
+    membre = Membre.objects.create(nom="Petit", prenom="Camille")
+    Utilisateur.objects.create_user("camille", password="x")
+    client.force_login(_staff())
+    corps = client.post(f"/bureau/membres/{membre.pk}/relier-compte/").content.decode()
+    assert 'aria-describedby="id_compte_error"' in corps
+    assert corps.count('id="id_compte_error"') == 1
+    # La page réaffichée garde son repère dans le menu.
+    assert re.search(r'aria-current="page"[^>]*>.{0,200}Membres et cotisations', corps)
 
 
 @pytest.mark.parametrize("valeur", ["abc", "²", "99999", ""])

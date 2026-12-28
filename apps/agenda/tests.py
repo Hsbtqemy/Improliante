@@ -336,3 +336,27 @@ def test_le_spectacle_d_une_date_ne_parait_que_s_il_est_publie(db):
 
 def test_une_date_sans_spectacle_n_en_invente_pas(db):
     assert _date().spectacle_public is None
+
+
+def test_les_dates_d_un_spectacle_se_rangent_par_periode(db):
+    """La prochaine d'abord ; une résidence en cours n'est pas encore passée."""
+    from datetime import timedelta
+
+    from apps.agenda.services import dates_par_periode
+
+    maintenant = timezone.now()
+    for titre, debut, fin in [
+        ("ancienne", -90, None),
+        ("récente", -10, None),
+        ("en cours", -2, 2),
+        ("lointaine", 60, None),
+        ("prochaine", 5, None),
+    ]:
+        Evenement.objects.create(
+            titre=titre,
+            date_debut=maintenant + timedelta(days=debut),
+            date_fin=maintenant + timedelta(days=fin) if fin else None,
+        )
+    rangees = dates_par_periode(Evenement.objects.all())
+    assert [d.titre for d in rangees["dates_a_venir"]] == ["en cours", "prochaine", "lointaine"]
+    assert [d.titre for d in rangees["dates_passees"]] == ["récente", "ancienne"]
