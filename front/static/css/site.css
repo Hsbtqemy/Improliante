@@ -2363,6 +2363,51 @@ a.tuile:hover {
   color: var(--couleur-lien);
   border-bottom-color: var(--couleur-lien);
 }
+/* Barre longue (les six réglages) : une seule ligne quand elle tient, sinon une
+   grille régulière de deux ou trois colonnes, jamais un onglet seul à la ligne.
+   La mesure porte sur le cadre et en rem : elle suit la largeur réelle du
+   contenu (rail compris) et l'agrandissement du texte. */
+.onglets-cadre {
+  container-type: inline-size;
+}
+.onglets-cadre .onglet {
+  padding-inline: 0.7rem;
+}
+/* Lettres et mots écartés (panneau d'accessibilité) : on rogne la marge des
+   onglets pour que les six tiennent encore sur la ligne. */
+.espacement .onglets-cadre .onglet {
+  padding-inline: 0.3rem;
+}
+@container (max-width: 47.999rem) {
+  .onglets-cadre .onglets {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    border-bottom: 0;
+  }
+  .onglets-cadre .onglet {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 0;
+    padding-inline: 0.5rem;
+    border: 1px solid var(--bordure);
+    border-bottom-width: 3px;
+    border-radius: var(--rayon);
+    line-height: 1.25;
+    min-height: 2.75rem;
+    text-align: center;
+  }
+  .onglets-cadre .onglet--actif {
+    border-color: var(--couleur-lien);
+    background: var(--surface-alt);
+  }
+}
+@container (min-width: 30rem) and (max-width: 47.999rem) {
+  .onglets-cadre .onglets {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 /* Barre d'actions + filtre au-dessus d'une liste à onglets */
 .facturation-barre {
   display: flex;
