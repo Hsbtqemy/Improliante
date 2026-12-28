@@ -34,6 +34,11 @@ request.
 - [x] Les pastilles de « Couleurs » portent les teintes de leur palette : un test le tient
 - [ ] Passe `qa/grandes-affiches.md` jouée sur un vrai téléphone et un ordinateur
 
+### Affiches en largeur
+- [x] Une affiche plus large que haute se voit en entier dans les cartes de spectacle et l'agenda, sur la place de deux cartes ; un test le tient
+- [x] À 320 px, l'accueil, les spectacles, l'agenda et une page d'artiste ne débordent pas avec une affiche en largeur
+- [ ] Avec la vraie affiche de « La femme aux larmes de graines », le titre et le texte se lisent en entier sur la page de l'artiste
+
 ### Page d'une date
 - [x] Reliée à un spectacle publié, la page d'une date montre son synopsis, sa distribution et ses autres dates publiques à venir ; d'un spectacle non publié, rien ne paraît : des tests le tiennent
 - [x] À 320 px, la page d'une date ne déborde pas

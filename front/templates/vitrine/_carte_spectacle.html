@@ -1,10 +1,15 @@
 {% comment %}
   Carte d'un spectacle (attend la variable `spectacle`). Sans affiche, le titre
   prend sa place en grand, sur un aplat : il n'est pas redit dessous.
+  Une affiche en largeur se voit en entier, sur la place de deux cartes.
 {% endcomment %}
-<li class="affiche-carte">
+<li class="affiche-carte{% if spectacle.affiche.fichier and spectacle.affiche.est_paysage %} affiche-carte--paysage{% endif %}">
   {% if spectacle.affiche and spectacle.affiche.fichier %}
-    {% include "_image.html" with media=spectacle.affiche classe="affiche-carte__image" tailles="(min-width: 48rem) 24rem, 70vw" %}
+    {% if spectacle.affiche.est_paysage %}
+      {% include "_image.html" with media=spectacle.affiche classe="affiche-carte__image" tailles="(min-width: 48rem) 40rem, 90vw" %}
+    {% else %}
+      {% include "_image.html" with media=spectacle.affiche classe="affiche-carte__image" tailles="(min-width: 48rem) 24rem, 70vw" %}
+    {% endif %}
   {% endif %}
   <h3 class="affiche-carte__titre{% if not spectacle.affiche or not spectacle.affiche.fichier %} affiche-carte__aplat{% endif %}">
     <a href="{% url 'vitrine:spectacle' spectacle.pk %}">{{ spectacle.titre }}</a>

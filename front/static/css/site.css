@@ -1403,11 +1403,16 @@ th.montant {
   align-items: start;
 }
 .agenda-carte__affiche,
+.agenda-carte__affiche--paysage,
 .agenda-carte__aplat {
   width: 100%;
   height: auto;
   aspect-ratio: 3 / 4;
   object-fit: cover;
+}
+/* Affiche en largeur : entière, à la même largeur de colonne. */
+.agenda-carte__affiche--paysage {
+  aspect-ratio: auto;
 }
 /* Sans affiche : un rond d'accent sur la couleur du site. Pas le jour, que la
    ligne d'à côté dit déjà. */
@@ -3942,7 +3947,7 @@ a.ticket:hover .ticket__quand {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 2rem 1.5rem;
   }
-  .affiches:has(> :nth-child(3):last-child) {
+  .affiches:has(> :nth-child(3):last-child):not(:has(> .affiche-carte--paysage)) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
@@ -3957,6 +3962,30 @@ a.ticket:hover .ticket__quand {
   height: auto;
   aspect-ratio: 3 / 4;
   object-fit: cover;
+}
+/* Affiche en largeur : jamais rognée, elle prend la place de deux cartes. */
+.affiche-carte--paysage {
+  grid-column: span 2;
+  container-type: inline-size;
+}
+.affiche-carte--paysage .affiche-carte__image {
+  aspect-ratio: auto;
+}
+@media (max-width: 47.999rem) {
+  .affiches:not(.affiches--grille) > .affiche-carte--paysage {
+    flex-basis: 88%;
+  }
+}
+@media (min-width: 48rem) {
+  /* À côté d'affiches en hauteur, elle tient dans LEUR hauteur (4/3 d'une
+     colonne, la gouttière de 1.5rem ôtée) : les titres restent alignés. */
+  .affiches:has(> .affiche-carte:not(.affiche-carte--paysage))
+    > .affiche-carte--paysage
+    > .affiche-carte__image {
+    height: calc((100cqi - 1.5rem) * 2 / 3);
+    object-fit: contain;
+    object-position: left bottom;
+  }
 }
 .affiche-carte__aplat {
   display: flex;
