@@ -119,6 +119,8 @@
   <p>
     {% if evenement %}
       <a href="{% url 'espace_membre:voir_evenement' evenement.pk %}">← Retour à la fiche</a>
+    {% elif spectacle_retour %}
+      <a href="{% url 'espace_membre:voir_projet' spectacle_retour.pk %}">← Retour à « {{ spectacle_retour.titre }} »</a>
     {% else %}
       <a href="{% url 'espace_membre:mes_projets' %}">← Retour à mes spectacles et dates</a>
     {% endif %}

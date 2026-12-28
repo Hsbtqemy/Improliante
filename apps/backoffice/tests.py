@@ -1932,6 +1932,38 @@ def test_bureau_cree_un_evenement_en_brouillon(client, db):
     assert Evenement.objects.get().statut_moderation == Evenement.StatutModeration.BROUILLON
 
 
+def test_bureau_ajoute_une_date_depuis_le_spectacle(client, db):
+    """La date s'ouvre déjà reliée, et l'enregistrement ramène au spectacle."""
+    spectacle = Spectacle.objects.create(titre="La valise")
+    client.force_login(_staff())
+    fiche = f"/bureau/projets/{spectacle.pk}/"
+    ajout = f"/bureau/evenements/nouveau/?spectacle={spectacle.pk}"
+    assert ajout in client.get(fiche).content.decode()
+
+    form = client.get(ajout).context["form"]
+    assert form["spectacle"].value() == spectacle.pk
+    assert form["titre"].value() == "La valise"
+
+    donnees = _donnees_evenement(spectacle=spectacle.pk, action="publier")
+    assert client.post(ajout, donnees).url == fiche
+    date = spectacle.representations.get()
+    assert date.statut_moderation == Evenement.StatutModeration.PUBLIE
+
+    corps = client.get(fiche).content.decode()
+    assert "Théâtre X" in corps
+    edition = f"/bureau/evenements/{date.pk}/?spectacle={spectacle.pk}"
+    assert edition in corps
+    assert client.post(edition, donnees).url == fiche
+
+
+@pytest.mark.parametrize("valeur", ["abc", "²", "99999", ""])
+def test_nouvelle_date_ignore_un_spectacle_invalide(client, db, valeur):
+    client.force_login(_staff())
+    reponse = client.get("/bureau/evenements/nouveau/", {"spectacle": valeur})
+    assert reponse.status_code == 200
+    assert reponse.context["spectacle_retour"] is None
+
+
 def test_bureau_edite_un_evenement_publie_sans_le_depublier(client, db):
     evenement = Evenement.objects.create(
         titre="Ancien titre",

@@ -896,14 +896,25 @@ def _appliquer_decision(request, fiche, *, libelle: str) -> None:
 
 
 def _editer_fiche_programmation(
-    request, *, fiche, form_cls, formset_cls, service, gabarit, url_edit, renumeroter=False
+    request,
+    *,
+    fiche,
+    form_cls,
+    formset_cls,
+    service,
+    gabarit,
+    url_edit,
+    renumeroter=False,
+    spectacle_retour=None,
+    contexte=None,
 ):
     """Création/édition bureau d'une fiche à modération (événement ou projet).
 
     En-tête (form) + images (`appliquer_images`) + intervenants/distribution
     (formset inline). Publication pilotée par le bouton : « publier » →
     `publier(...)` ; « brouillon » → statut brouillon ; en édition sans bouton,
-    on conserve le statut courant."""
+    on conserve le statut courant. `spectacle_retour` : la date a été ouverte
+    depuis ce spectacle, on y revient après l'enregistrement."""
     form = form_cls(request.POST or None, request.FILES or None, instance=fiche)
     formset = formset_cls(request.POST or None, instance=fiche, prefix="lignes")
     if request.method == "POST" and form.is_valid() and formset.is_valid():
@@ -923,11 +934,27 @@ def _editer_fiche_programmation(
             if renumeroter:
                 _renumeroter_lignes(formset)
             appliquer_images(objet, form, request, service)
+        if spectacle_retour is not None:
+            messages.success(request, "Date enregistrée.")
+            return redirect("backoffice:editer_projet", pk=spectacle_retour.pk)
         messages.success(request, "Fiche enregistrée.")
         return redirect(url_edit, pk=objet.pk)
     return render(
-        request, gabarit, {"form": form, "formset": formset, "fiche": fiche if fiche.pk else None}
+        request,
+        gabarit,
+        {
+            "form": form,
+            "formset": formset,
+            "fiche": fiche if fiche.pk else None,
+            "spectacle_retour": spectacle_retour,
+            **(contexte or {}),
+        },
     )
+
+
+def _spectacle_d_origine(request):
+    """Le spectacle depuis lequel la date est ouverte (`?spectacle=<pk>`), ou `None`."""
+    return Spectacle.objects.filter(pk=cle_entiere(request.GET.get("spectacle"))).first()
 
 
 _TRIS_EVENEMENTS = {"titre": ["titre"], "date": ["date_debut"]}
@@ -966,14 +993,17 @@ def liste_evenements(request):
 
 @bureau_requis
 def creer_evenement(request):
+    """Nouvelle date ; ouverte depuis un spectacle, elle lui est déjà reliée."""
+    spectacle = _spectacle_d_origine(request)
     return _editer_fiche_programmation(
         request,
-        fiche=Evenement(),
+        fiche=Evenement(spectacle=spectacle, titre=spectacle.titre if spectacle else ""),
         form_cls=EvenementBureauForm,
         formset_cls=InterventionFormSet,
         service=agenda_services,
         gabarit="backoffice/evenement_form.html",
         url_edit="backoffice:editer_evenement",
+        spectacle_retour=spectacle,
     )
 
 
@@ -987,6 +1017,7 @@ def editer_evenement(request, pk):
         service=agenda_services,
         gabarit="backoffice/evenement_form.html",
         url_edit="backoffice:editer_evenement",
+        spectacle_retour=_spectacle_d_origine(request),
     )
 
 
@@ -1056,15 +1087,17 @@ def creer_projet(request):
 
 @bureau_requis
 def editer_projet(request, pk):
+    projet = get_object_or_404(Spectacle, pk=pk)
     return _editer_fiche_programmation(
         request,
-        fiche=get_object_or_404(Spectacle, pk=pk),
+        fiche=projet,
         form_cls=ProjetBureauForm,
         formset_cls=LigneDistributionFormSet,
         service=spectacles_services,
         gabarit="backoffice/projet_form.html",
         url_edit="backoffice:editer_projet",
         renumeroter=True,
+        contexte={"dates": projet.representations.select_related("lieu").order_by("date_debut")},
     )
 
 

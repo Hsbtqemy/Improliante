@@ -12,8 +12,40 @@
       <p class="page-tete__sous">
         Statut : <span class="badge badge--{{ fiche.statut_moderation }}">{{ fiche.get_statut_moderation_display }}</span>
       </p>
+    {% else %}
+      <p class="page-tete__sous">Les dates s'ajoutent ici même, une fois le spectacle enregistré.</p>
     {% endif %}
   </header>
+
+  {% if fiche %}
+  <section class="accueil-bloc" aria-labelledby="t-dates">
+    <div class="accueil-bloc__tete">
+      <h2 id="t-dates">Dates</h2>
+      <a class="lien-bouton" href="{% url 'backoffice:creer_evenement' %}?spectacle={{ fiche.pk }}">+ Ajouter une date</a>
+    </div>
+    {% if dates %}
+      <ul class="liste-projets">
+        {% for date in dates %}
+          <li class="carte-projet">
+            <h3 class="carte-projet__titre">
+              <a href="{% url 'backoffice:editer_evenement' date.pk %}?spectacle={{ fiche.pk }}">{{ date.date_debut|date:"l j F Y à G\hi" }}</a>
+            </h3>
+            <p class="carte-projet__meta">
+              <span class="badge badge--{{ date.statut_moderation }}">{{ date.get_statut_moderation_display }}</span>
+              {% firstof date.lieu_texte date.lieu.nom as lieu_nom %}
+              {% if lieu_nom %}· {{ lieu_nom }}{% endif %}
+              {% if date.titre != fiche.titre %}· {{ date.titre }}{% endif %}
+              {% if date.a_commence %}· passée{% endif %}
+            </p>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="accueil-vide">Aucune date pour l'instant.</p>
+    {% endif %}
+  </section>
+    <h2>Fiche du spectacle</h2>
+  {% endif %}
 
   <form method="post" class="formulaire" enctype="multipart/form-data" novalidate>
     {% csrf_token %}

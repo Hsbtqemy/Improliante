@@ -78,5 +78,32 @@
     {% endif %}
   </div>
 
+  <section class="accueil-bloc" aria-labelledby="t-dates">
+    <div class="accueil-bloc__tete">
+      <h2 id="t-dates">Dates</h2>
+      {% if peut_ecrire_espace %}<a class="lien-bouton" href="{% url 'espace_membre:creer_evenement' %}?spectacle={{ projet.pk }}">+ Ajouter une date</a>{% endif %}
+    </div>
+    {% if dates %}
+      <ul class="liste-projets">
+        {% for date in dates %}
+          <li class="carte-projet">
+            <h3 class="carte-projet__titre">
+              {% if date.cree_par_id == user.pk %}<a href="{% url 'espace_membre:voir_evenement' pk=date.pk %}">{{ date.date_debut|date:"l j F Y à G\hi" }}</a>{% else %}{{ date.date_debut|date:"l j F Y à G\hi" }}{% endif %}
+            </h3>
+            <p class="carte-projet__meta">
+              <span class="badge badge--{{ date.statut_moderation }}">{{ date.etat_pour_auteur }}</span>
+              {% firstof date.lieu_texte date.lieu.nom as lieu_nom %}
+              {% if lieu_nom %}· {{ lieu_nom }}{% endif %}
+              {% if date.titre != projet.titre %}· {{ date.titre }}{% endif %}
+              {% if date.a_commence %}· passée{% endif %}
+            </p>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="accueil-vide">Aucune date pour l'instant.</p>
+    {% endif %}
+  </section>
+
   <p><a href="{% url 'espace_membre:mes_projets' %}">← Retour à mes spectacles et dates</a></p>
 {% endblock %}
