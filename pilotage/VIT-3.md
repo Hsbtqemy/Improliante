@@ -62,6 +62,14 @@ request.
 - [x] À 320 px avec texte maximal et espacement, aucune des 49 adresses mesurées ne déborde ; seul le tableau du bilan défile, dans son cadre
 - [x] Le bureau emploie les mots des menus : spectacle, date, cotisation
 
+### Passe impeccable du 28 décembre 2026 (réglages, fiche membre, dates d'un spectacle)
+- [x] Un message de réussite a un fond vert et un message d'erreur un fond rouge, quelle que soit la palette
+- [x] Les messages d'erreur tiennent AA en mode sombre sur les dix-huit palettes : un test le mesure
+- [x] Le survol d'un bouton plein fonce au lieu d'éclaircir : le libellé blanc ne tombe plus à 3,9
+- [x] Sur ces écrans, l'erreur d'un champ est reliée à son champ pour les lecteurs d'écran
+- [x] La fiche d'un spectacle montre d'abord la prochaine date, les passées sont repliées
+- [ ] Relier de même l'erreur à son champ dans les autres formulaires qui n'emploient pas encore `_champ.html` (factures, budget, assemblées, mot de passe)
+
 ### Vérifications
 - [x] De 480 à 1440 px, douze largeurs, aucune page mesurée ne déborde et seul le bilan défile ; sur tablette le menu public se replie et les fiches passent sur une colonne
 - [ ] Passe `qa/audits-de-decembre.md` jouée sur un vrai téléphone
